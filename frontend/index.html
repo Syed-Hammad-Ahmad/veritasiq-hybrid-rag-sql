@@ -1,0 +1,3006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeritasIQ — Hybrid RAG + Text-to-SQL Intelligence Engine</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --border-subtle: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+      --accent: #4F46E5;
+      --accent-hover: #4338CA;
+      --accent-soft: #EEF2FF;
+      --sql-color: #059669;
+      --sql-soft: #ECFDF5;
+      --rag-color: #7C3AED;
+      --rag-soft: #F5F3FF;
+      --hybrid-color: #D97706;
+      --hybrid-soft: #FFFBEB;
+      --danger: #E11D48;
+      --danger-soft: #FFF1F2;
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --smooth: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html.dark {
+      --bg-canvas: #0B1120;
+      --bg-surface: #111827;
+      --bg-subtle: #1E293B;
+      --border-subtle: #1F2937;
+      --border-strong: #334155;
+      --text-primary: #F8FAFC;
+      --text-secondary: #CBD5E1;
+      --text-muted: #94A3B8;
+      --accent: #6366F1;
+      --accent-hover: #818CF8;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --sql-color: #10B981;
+      --sql-soft: rgba(16, 185, 129, 0.14);
+      --rag-color: #A78BFA;
+      --rag-soft: rgba(167, 139, 250, 0.15);
+      --hybrid-color: #FBBF24;
+      --hybrid-soft: rgba(251, 191, 36, 0.14);
+      --danger: #FB7185;
+      --danger-soft: rgba(251, 113, 133, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      margin: 0;
+      transition: background-color 0.25s var(--smooth), color 0.25s var(--smooth);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    code, pre, .font-mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    .surface {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      transition: background-color 0.25s var(--smooth), border-color 0.25s var(--smooth);
+    }
+
+    .subtle-bg {
+      background-color: var(--bg-subtle);
+    }
+
+    .readable-prose {
+      max-width: 65ch;
+      line-height: 1.65;
+    }
+
+    /* ============================================================
+       1. TAB PILL GLIDE (Spring-physics gliding indicator)
+       ============================================================ */
+    .glide-tabs {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      gap: 2px;
+    }
+    .glide-pill {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 0;
+      border-radius: 9px;
+      background: var(--bg-surface);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+      border: 1px solid var(--border-subtle);
+      transition: transform 0.38s var(--spring), width 0.38s var(--spring);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .glide-tab {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      font-size: 0.81rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.2s ease;
+      background: transparent;
+      border: none;
+    }
+    .glide-tab:hover { color: var(--text-primary); }
+    .glide-tab[aria-selected="true"] {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+    .glide-tab .tab-active-bar {
+      position: absolute;
+      bottom: 2px;
+      left: 16px;
+      right: 16px;
+      height: 2.5px;
+      border-radius: 999px;
+      background: var(--accent);
+      transform: scaleX(0);
+      transition: transform 0.3s var(--spring);
+    }
+    .glide-tab[aria-selected="true"] .tab-active-bar {
+      transform: scaleX(1);
+    }
+
+    /* ============================================================
+       2. TOGGLE SQUASH (Tactile elastic thumb deformation)
+       ============================================================ */
+    .toggle-squash {
+      position: relative;
+      width: 46px;
+      height: 26px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      border: none;
+      padding: 3px;
+      cursor: pointer;
+      transition: background-color 0.24s var(--smooth);
+      flex-shrink: 0;
+    }
+    .toggle-squash[aria-checked="true"] {
+      background: var(--accent);
+    }
+    .toggle-squash-thumb {
+      display: block;
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+      transform: translateX(0) scaleX(1) scaleY(1);
+      transform-origin: center;
+      transition: transform 0.34s var(--spring), width 0.16s ease;
+    }
+    .toggle-squash[aria-checked="true"] .toggle-squash-thumb {
+      transform: translateX(20px) scaleX(1) scaleY(1);
+    }
+    .toggle-squash.squashing .toggle-squash-thumb {
+      transform: translateX(4px) scaleX(1.36) scaleY(0.82);
+    }
+    .toggle-squash[aria-checked="true"].squashing .toggle-squash-thumb {
+      transform: translateX(15px) scaleX(1.36) scaleY(0.82);
+    }
+
+    /* ============================================================
+       3. MAGNETIC BUTTON (Subtle cursor-tracking attraction)
+       ============================================================ */
+    .magnetic-btn {
+      position: relative;
+      transition: transform 0.28s var(--spring), background-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+      will-change: transform;
+    }
+    .magnetic-btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.52;
+      transform: none !important;
+      box-shadow: none !important;
+    }
+
+    /* ============================================================
+       4. BUTTON TO PROGRESS MORPH
+       ============================================================ */
+    .btn-progress-shell {
+      position: relative;
+      overflow: hidden;
+      transition: width 0.35s var(--smooth), background-color 0.25s ease, border-radius 0.3s ease;
+    }
+    .btn-progress-fill {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.22);
+      transform-origin: left center;
+      transform: scaleX(0);
+      transition: transform 0.35s var(--smooth);
+      pointer-events: none;
+    }
+
+    /* ============================================================
+       5. ORIGIN-AWARE MENU (Dynamic transform-origin popover)
+       ============================================================ */
+    .origin-menu {
+      position: fixed;
+      z-index: 60;
+      min-width: 230px;
+      border-radius: 14px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.22), 0 4px 12px rgba(15, 23, 42, 0.08);
+      padding: 6px;
+      opacity: 0;
+      transform: scale(0.9);
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.26s var(--spring);
+    }
+    .origin-menu.open {
+      opacity: 1;
+      transform: scale(1);
+      pointer-events: auto;
+    }
+
+    /* ============================================================
+       6. SEARCH EXPAND (Elastic expandable search field)
+       ============================================================ */
+    .search-expand {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 38px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+      transition: width 0.36s var(--spring), border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .search-expand.expanded {
+      width: 240px;
+      background: var(--bg-surface);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .search-expand input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-size: 0.84rem;
+      color: var(--text-primary);
+      padding-right: 28px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .search-expand.expanded input {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* ============================================================
+       SELECTED STATE (Checkmark + Left Bar, not color alone)
+       ============================================================ */
+    .selectable-card {
+      position: relative;
+      border: 1px solid var(--border-subtle);
+      border-left: 3px solid transparent;
+      transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+    }
+    .selectable-card.is-selected {
+      border-color: var(--accent);
+      border-left: 4px solid var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Smooth View Transitions & Scrollbar */
+    .view-panel {
+      display: none;
+      animation: fadeSlideUp 0.24s var(--smooth);
+    }
+    .view-panel.active {
+      display: block;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Toast */
+    .toast-item {
+      animation: toastIn 0.3s var(--spring);
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+
+    /* Input focus ring */
+    .field-input {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      border-radius: 10px;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .field-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .field-input.is-error {
+      border-color: var(--danger);
+      box-shadow: 0 0 0 3px var(--danger-soft);
+    }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="surface border-b shrink-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand + Live Status -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="layers" class="w-5 h-5"></i>
+        </div>
+        <div class="shrink-0">
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-sm sm:text-base tracking-tight whitespace-nowrap">VeritasIQ</h1>
+            <span id="backendStatusPill" class="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full border whitespace-nowrap"
+                  style="background: var(--hybrid-soft); color: var(--hybrid-color); border-color: rgba(217,119,6,0.28);"
+                  title="Automatically connects to FastAPI /api/v1 when served from uvicorn">
+              <span id="backendStatusDot" class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
+              <span id="backendStatusText">Preview</span>
+            </span>
+          </div>
+          <p class="text-[11px] whitespace-nowrap" style="color: var(--text-muted);">Hybrid RAG + Text-to-SQL</p>
+        </div>
+      </div>
+
+      <!-- TAB PILL GLIDE Navigation (Desktop) -->
+      <nav class="hidden lg:flex glide-tabs" id="mainNavTabs" role="tablist" aria-label="Workspace sections">
+        <div class="glide-pill" id="mainNavPill"></div>
+        <button class="glide-tab" role="tab" data-tab="chat" aria-selected="true">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span>Intelligence Chat</span>
+          <span class="tab-active-bar"></span>
+        </button>
+        <button class="glide-tab" role="tab" data-tab="knowledge" aria-selected="false">
+          <i data-lucide="file-text" class="w-4 h-4"></i>
+          <span>Knowledge &amp; PDFs</span>
+          <span class="text-[11px] px-1.5 py-0.2 rounded-full subtle-bg font-mono" id="navDocCount">2</span>
+          <span class="tab-active-bar"></span>
+        </button>
+        <button class="glide-tab" role="tab" data-tab="database" aria-selected="false">
+          <i data-lucide="database" class="w-4 h-4"></i>
+          <span>SQL Schema</span>
+          <span class="tab-active-bar"></span>
+        </button>
+        <button class="glide-tab" role="tab" data-tab="evaluation" aria-selected="false">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>Evaluation Lab</span>
+          <span class="tab-active-bar"></span>
+        </button>
+        <button class="glide-tab" role="tab" data-tab="settings" aria-selected="false">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+          <span>Settings</span>
+          <span class="tab-active-bar"></span>
+        </button>
+      </nav>
+
+      <!-- Right Controls: Theme Toggle Squash + Origin-Aware Menu -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <!-- Mobile Tab Switcher -->
+        <select id="mobileNavSelect" aria-label="Select workspace view"
+                class="lg:hidden field-input text-xs font-medium px-2.5 py-1.5">
+          <option value="chat">Intelligence Chat</option>
+          <option value="knowledge">Knowledge &amp; PDFs</option>
+          <option value="database">SQL Schema</option>
+          <option value="evaluation">Evaluation Lab</option>
+          <option value="settings">Settings</option>
+        </select>
+
+        <!-- DB Read-Only Pill -->
+        <div class="hidden 2xl:flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border whitespace-nowrap"
+             style="background: var(--sql-soft); color: var(--sql-color); border-color: rgba(5,150,105,0.22);">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+          <span>PostgreSQL Read-Only</span>
+        </div>
+
+        <!-- Theme Toggle Squash -->
+        <div class="flex items-center gap-1.5" title="Toggle Dark Mode">
+          <i data-lucide="sun" class="w-3.5 h-3.5" style="color: var(--text-muted);"></i>
+          <button type="button" id="themeToggle" class="toggle-squash" role="switch" aria-checked="false" aria-label="Toggle dark mode">
+            <span class="toggle-squash-thumb"></span>
+          </button>
+          <i data-lucide="moon" class="w-3.5 h-3.5" style="color: var(--text-muted);"></i>
+        </div>
+
+        <!-- Origin-Aware Quick Menu Trigger -->
+        <button type="button" id="quickMenuBtn"
+                class="w-9 h-9 rounded-xl subtle-bg border flex items-center justify-center hover:border-indigo-400 transition-colors"
+                style="border-color: var(--border-subtle);"
+                aria-haspopup="menu" aria-expanded="false" aria-label="Quick workspace actions">
+          <i data-lucide="more-vertical" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ORIGIN-AWARE QUICK MENU POPOVER -->
+  <div id="quickMenu" class="origin-menu" role="menu">
+    <div class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
+      Quick Actions
+    </div>
+    <button type="button" class="w-full flex items-center gap-2.5 px-2.5 py-2 text-sm rounded-lg hover:bg-indigo-500/10 text-left transition-colors" data-menu-action="new-chat">
+      <i data-lucide="message-square-plus" class="w-4 h-4 text-indigo-500"></i>
+      <span>Start Fresh Thread</span>
+    </button>
+    <button type="button" class="w-full flex items-center gap-2.5 px-2.5 py-2 text-sm rounded-lg hover:bg-indigo-500/10 text-left transition-colors" data-menu-action="export-session">
+      <i data-lucide="download" class="w-4 h-4 text-emerald-500"></i>
+      <span>Export Session JSON</span>
+    </button>
+    <button type="button" class="w-full flex items-center gap-2.5 px-2.5 py-2 text-sm rounded-lg hover:bg-indigo-500/10 text-left transition-colors" data-menu-action="test-injection">
+      <i data-lucide="shield-alert" class="w-4 h-4 text-amber-500"></i>
+      <span>Test SQL Safety Guardrail</span>
+    </button>
+    <div class="my-1.5 border-t" style="border-color: var(--border-subtle);"></div>
+    <button type="button" class="w-full flex items-center gap-2.5 px-2.5 py-2 text-sm rounded-lg hover:bg-rose-500/10 text-left transition-colors" style="color: var(--danger);" data-menu-action="clear-history">
+      <i data-lucide="trash-2" class="w-4 h-4"></i>
+      <span>Clear Query History…</span>
+    </button>
+  </div>
+
+  <!-- ORIGIN-AWARE ROUTE SELECTOR MENU -->
+  <div id="routeMenu" class="origin-menu" role="menu">
+    <div class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
+      Retrieval Strategy
+    </div>
+    <button type="button" class="route-option w-full flex items-center justify-between gap-2 px-2.5 py-2 text-sm rounded-lg hover:bg-indigo-500/10 text-left" data-route="AUTO">
+      <div class="flex items-center gap-2">
+        <i data-lucide="git-branch" class="w-4 h-4 text-indigo-500"></i>
+        <div>
+          <div class="font-medium leading-tight">Auto Router</div>
+          <div class="text-[11px]" style="color: var(--text-muted);">Picks SQL, RAG, or Hybrid</div>
+        </div>
+      </div>
+      <i data-lucide="check" class="w-4 h-4 text-indigo-500 route-check"></i>
+    </button>
+    <button type="button" class="route-option w-full flex items-center justify-between gap-2 px-2.5 py-2 text-sm rounded-lg hover:bg-emerald-500/10 text-left" data-route="SQL">
+      <div class="flex items-center gap-2">
+        <i data-lucide="database" class="w-4 h-4 text-emerald-500"></i>
+        <div>
+          <div class="font-medium leading-tight">Force SQL Only</div>
+          <div class="text-[11px]" style="color: var(--text-muted);">Olist PostgreSQL tables</div>
+        </div>
+      </div>
+      <i data-lucide="check" class="w-4 h-4 text-emerald-500 route-check hidden"></i>
+    </button>
+    <button type="button" class="route-option w-full flex items-center justify-between gap-2 px-2.5 py-2 text-sm rounded-lg hover:bg-violet-500/10 text-left" data-route="RAG">
+      <div class="flex items-center gap-2">
+        <i data-lucide="book-open" class="w-4 h-4 text-violet-500"></i>
+        <div>
+          <div class="font-medium leading-tight">Force RAG Only</div>
+          <div class="text-[11px]" style="color: var(--text-muted);">ChromaDB + BM25 PDFs</div>
+        </div>
+      </div>
+      <i data-lucide="check" class="w-4 h-4 text-violet-500 route-check hidden"></i>
+    </button>
+    <button type="button" class="route-option w-full flex items-center justify-between gap-2 px-2.5 py-2 text-sm rounded-lg hover:bg-amber-500/10 text-left" data-route="HYBRID">
+      <div class="flex items-center gap-2">
+        <i data-lucide="combine" class="w-4 h-4 text-amber-500"></i>
+        <div>
+          <div class="font-medium leading-tight">Force Hybrid SQL + RAG</div>
+          <div class="text-[11px]" style="color: var(--text-muted);">Cross-source synthesis</div>
+        </div>
+      </div>
+      <i data-lucide="check" class="w-4 h-4 text-amber-500 route-check hidden"></i>
+    </button>
+  </div>
+
+  <!-- MAIN SCROLLABLE WORKSPACE (Scroll position preserved per tab) -->
+  <main id="workspaceScroll" class="flex-1 overflow-y-auto">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-5">
+
+      <!-- ============================================================
+           VIEW 1: INTELLIGENCE CHAT + EVIDENCE INSPECTOR
+           ============================================================ -->
+      <section id="view-chat" class="view-panel active">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+          <!-- Left Column: Query History Rail (Collapsible on small screens) -->
+          <aside class="xl:col-span-3 surface rounded-2xl p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold">Query History</h2>
+              <!-- SEARCH EXPAND -->
+              <div class="search-expand" id="historySearchWrap">
+                <button type="button" id="historySearchBtn" class="w-9 h-9 flex items-center justify-center shrink-0" aria-label="Search query history">
+                  <i data-lucide="search" class="w-4 h-4" style="color: var(--text-muted);"></i>
+                </button>
+                <input type="text" id="historySearchInput" placeholder="Filter past queries…" aria-label="Filter past queries" />
+                <button type="button" id="historySearchClear" class="hidden absolute right-2 w-5 h-5 rounded-full items-center justify-center hover:bg-slate-500/15" aria-label="Clear search">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Route Filter Pills (Selected state = Checkmark + Bar) -->
+            <div class="flex flex-wrap gap-1.5" id="historyFilterGroup">
+              <button type="button" data-hfilter="ALL" class="hfilter-btn selectable-card is-selected text-xs font-medium px-2.5 py-1 rounded-lg flex items-center gap-1">
+                <i data-lucide="check" class="w-3 h-3"></i> All
+              </button>
+              <button type="button" data-hfilter="SQL" class="hfilter-btn selectable-card text-xs font-medium px-2.5 py-1 rounded-lg flex items-center gap-1">
+                <i data-lucide="check" class="w-3 h-3 hidden"></i> SQL
+              </button>
+              <button type="button" data-hfilter="RAG" class="hfilter-btn selectable-card text-xs font-medium px-2.5 py-1 rounded-lg flex items-center gap-1">
+                <i data-lucide="check" class="w-3 h-3 hidden"></i> RAG
+              </button>
+              <button type="button" data-hfilter="HYBRID" class="hfilter-btn selectable-card text-xs font-medium px-2.5 py-1 rounded-lg flex items-center gap-1">
+                <i data-lucide="check" class="w-3 h-3 hidden"></i> Hybrid
+              </button>
+            </div>
+
+            <!-- History List -->
+            <div id="historyList" class="space-y-2 max-h-[520px] overflow-y-auto pr-1"></div>
+          </aside>
+
+          <!-- Center Column: Conversation & Fixed-Spot Composer -->
+          <div class="xl:col-span-5 flex flex-col gap-4">
+            <!-- Chat Thread Container -->
+            <div id="chatThread" class="surface rounded-2xl p-5 min-h-[430px] max-h-[560px] overflow-y-auto space-y-5">
+              <!-- Populated dynamically (Educational Empty State on init) -->
+            </div>
+
+            <!-- Error Banner (Explains WHAT failed + HOW to fix) -->
+            <div id="queryErrorBox" class="hidden rounded-2xl p-4 border" style="background: var(--danger-soft); border-color: rgba(225,29,72,0.28);">
+              <div class="flex items-start gap-3">
+                <i data-lucide="shield-alert" class="w-5 h-5 shrink-0 mt-0.5" style="color: var(--danger);"></i>
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-semibold" style="color: var(--danger);" id="queryErrorTitle">Blocked by SQL Safety Validator</div>
+                  <p class="text-xs mt-1 readable-prose" style="color: var(--text-primary);" id="queryErrorDetail"></p>
+                  <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                    <button type="button" id="queryErrorFixBtn" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border shadow-sm hover:opacity-90 transition-opacity" style="border-color: var(--border-strong);">
+                      Apply Safe Fix
+                    </button>
+                    <button type="button" id="queryErrorDismissBtn" class="text-xs font-medium px-2.5 py-1.5 rounded-lg hover:underline" style="color: var(--text-muted);">
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Composer Card (Labels ABOVE inputs, Main CTA always in same bottom-right spot) -->
+            <form id="queryForm" class="surface rounded-2xl p-4 space-y-3" novalidate>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="queryInput" class="text-xs font-semibold uppercase tracking-wide" style="color: var(--text-secondary);">
+                  Ask a business question (SQL, PDFs, or Both)
+                </label>
+                <div class="flex items-center gap-3">
+                  <!-- Origin-Aware Route Trigger -->
+                  <button type="button" id="routeMenuBtn"
+                          class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg subtle-bg border hover:border-indigo-400 transition-colors"
+                          style="border-color: var(--border-subtle);">
+                    <i data-lucide="git-branch" class="w-3.5 h-3.5 text-indigo-500"></i>
+                    <span id="routeBtnLabel">Auto Router</span>
+                    <i data-lucide="chevron-down" class="w-3.5 h-3.5" style="color: var(--text-muted);"></i>
+                  </button>
+                  <!-- Reranker Toggle Squash -->
+                  <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer select-none" style="color: var(--text-secondary);">
+                    <span>Rerank</span>
+                    <button type="button" id="rerankToggle" class="toggle-squash" role="switch" aria-checked="true" aria-label="Toggle cross-encoder reranker">
+                      <span class="toggle-squash-thumb"></span>
+                    </button>
+                  </label>
+                </div>
+              </div>
+
+              <textarea id="queryInput" rows="3"
+                        class="field-input w-full px-3.5 py-2.5 text-sm resize-none leading-relaxed"
+                        placeholder="e.g., Compare our top Olist product categories by revenue with the e-commerce growth trends in the UNCTAD report…"></textarea>
+
+              <!-- Multi-step pipeline progress bar (visible during execution) -->
+              <div id="pipelineProgressWrap" class="hidden rounded-xl p-3 subtle-bg border" style="border-color: var(--border-subtle);">
+                <div class="flex items-center justify-between text-xs font-medium mb-2">
+                  <span id="pipelineStepText" class="text-indigo-600 dark:text-indigo-400">Step 1 of 3: Classifying query route…</span>
+                  <span id="pipelineStepPct" class="font-mono text-[11px]" style="color: var(--text-muted);">33%</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <div class="h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 overflow-hidden"><div id="pBar1" class="h-full bg-indigo-600 w-0 transition-all duration-300"></div></div>
+                  <div class="h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 overflow-hidden"><div id="pBar2" class="h-full bg-indigo-600 w-0 transition-all duration-300"></div></div>
+                  <div class="h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 overflow-hidden"><div id="pBar3" class="h-full bg-indigo-600 w-0 transition-all duration-300"></div></div>
+                </div>
+              </div>
+
+              <!-- Footer: Disabled Reason on Left, Primary Magnetic Button ALWAYS bottom-right -->
+              <div class="flex items-center justify-between gap-3 pt-1">
+                <div id="submitDisabledHint" class="flex items-center gap-1.5 text-xs min-w-0 leading-snug" style="color: var(--text-muted);">
+                  <i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i>
+                  <span>Type at least 5 characters above to enable querying.</span>
+                </div>
+
+                <button type="submit" id="askSubmitBtn" disabled
+                        class="magnetic-btn btn-progress-shell ml-auto shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm min-w-[152px]">
+                  <span class="btn-progress-fill" id="askBtnProgressFill"></span>
+                  <i data-lucide="send" class="w-4 h-4 relative z-10" id="askBtnIcon"></i>
+                  <span class="relative z-10" id="askBtnLabel">Ask Engine</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Right Column: Evidence Inspector (SQL Viewer + PDF Citations + Routing Trace) -->
+          <aside class="xl:col-span-4 surface rounded-2xl p-4 flex flex-col gap-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-semibold">Evidence Inspector</h2>
+                <p class="text-[11px]" style="color: var(--text-muted);">Verifiable SQL rows, PDF pages &amp; latency</p>
+              </div>
+              <span id="inspectorLatencyBadge" class="hidden font-mono text-[11px] px-2 py-1 rounded-lg subtle-bg border" style="border-color: var(--border-subtle);">0 ms</span>
+            </div>
+
+            <!-- Inner TAB PILL GLIDE -->
+            <div class="glide-tabs w-full justify-between" id="evidenceTabs" role="tablist">
+              <div class="glide-pill" id="evidencePill"></div>
+              <button type="button" class="glide-tab flex-1 justify-center" role="tab" data-etab="sql" aria-selected="true">
+                <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
+                <span>SQL &amp; Rows</span>
+                <span class="tab-active-bar"></span>
+              </button>
+              <button type="button" class="glide-tab flex-1 justify-center" role="tab" data-etab="rag" aria-selected="false">
+                <i data-lucide="file-search" class="w-3.5 h-3.5"></i>
+                <span>PDF Evidence</span>
+                <span class="tab-active-bar"></span>
+              </button>
+              <button type="button" class="glide-tab flex-1 justify-center" role="tab" data-etab="trace" aria-selected="false">
+                <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+                <span>Trace</span>
+                <span class="tab-active-bar"></span>
+              </button>
+            </div>
+
+            <!-- Inspector Content Body -->
+            <div id="inspectorBody" class="min-h-[420px] max-h-[560px] overflow-y-auto pr-1"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           VIEW 2: KNOWLEDGE BASE & MULTI-STEP PDF UPLOADER
+           ============================================================ -->
+      <section id="view-knowledge" class="view-panel space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+          <!-- Left: Multi-step PDF Ingestion Flow -->
+          <div class="lg:col-span-5 surface rounded-2xl p-5 space-y-5">
+            <div>
+              <h2 class="text-base font-semibold">Ingest PDF Report</h2>
+              <p class="text-xs mt-1 readable-prose" style="color: var(--text-muted);">
+                Documents are extracted page-by-page with PyMuPDF, embedded locally via <code class="font-mono">bge-small-en-v1.5</code>, and indexed in both ChromaDB and BM25.
+              </p>
+            </div>
+
+            <!-- Multi-step Progress Indicator (UX Tip #5) -->
+            <div class="grid grid-cols-3 gap-2" id="uploadStepper">
+              <div class="step-pill rounded-xl p-2.5 border text-xs font-medium flex items-center gap-2" data-step="1">
+                <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] flex items-center justify-center font-bold">1</span>
+                <span>Select PDF</span>
+              </div>
+              <div class="step-pill rounded-xl p-2.5 border text-xs font-medium flex items-center gap-2 opacity-60" data-step="2">
+                <span class="w-5 h-5 rounded-full subtle-bg text-[11px] flex items-center justify-center font-bold">2</span>
+                <span>Chunk Config</span>
+              </div>
+              <div class="step-pill rounded-xl p-2.5 border text-xs font-medium flex items-center gap-2 opacity-60" data-step="3">
+                <span class="w-5 h-5 rounded-full subtle-bg text-[11px] flex items-center justify-center font-bold">3</span>
+                <span>Index &amp; Verify</span>
+              </div>
+            </div>
+
+            <!-- Upload Error Callout (Explains fix) -->
+            <div id="uploadErrorBox" class="hidden rounded-xl p-3.5 border text-xs" style="background: var(--danger-soft); border-color: rgba(225,29,72,0.28);">
+              <div class="font-semibold flex items-center gap-1.5" style="color: var(--danger);">
+                <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                <span id="uploadErrorTitle">Unsupported file format</span>
+              </div>
+              <p class="mt-1" style="color: var(--text-primary);" id="uploadErrorFix"></p>
+            </div>
+
+            <form id="pdfUploadForm" class="space-y-4" novalidate>
+              <!-- Input 1: File Picker (Label ABOVE) -->
+              <div>
+                <label for="pdfFileInput" class="block text-xs font-semibold uppercase tracking-wide mb-1.5" style="color: var(--text-secondary);">
+                  1. Report File (.pdf only, max 25 MB)
+                </label>
+                <div id="dropZone" class="rounded-xl border-2 border-dashed p-5 text-center cursor-pointer hover:border-indigo-400 transition-colors"
+                     style="border-color: var(--border-strong); background: var(--bg-subtle);">
+                  <input type="file" id="pdfFileInput" accept=".pdf,application/pdf" class="hidden" />
+                  <i data-lucide="upload-cloud" class="w-7 h-7 mx-auto text-indigo-500 mb-2"></i>
+                  <div class="text-sm font-medium" id="dropZoneTitle">Click to choose a PDF or drag &amp; drop</div>
+                  <div class="text-xs mt-1" style="color: var(--text-muted);" id="dropZoneSub">Preserves exact page numbers for verifiable citations</div>
+                </div>
+                <div class="mt-2 flex items-center justify-between text-xs">
+                  <span style="color: var(--text-muted);">Want to test without a local file?</span>
+                  <button type="button" id="loadSamplePdfBtn" class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                    Load Sample Amazon 10-K (FY24)
+                  </button>
+                </div>
+              </div>
+
+              <!-- Input 2: Document Tag (Label ABOVE) -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="chunkSizeInput" class="block text-xs font-semibold uppercase tracking-wide mb-1.5" style="color: var(--text-secondary);">
+                    2. Chunk Size (chars)
+                  </label>
+                  <input type="number" id="chunkSizeInput" value="800" min="300" max="2000" step="50" class="field-input w-full px-3 py-2 text-sm font-mono" />
+                </div>
+                <div>
+                  <label for="chunkOverlapInput" class="block text-xs font-semibold uppercase tracking-wide mb-1.5" style="color: var(--text-secondary);">
+                    Chunk Overlap (chars)
+                  </label>
+                  <input type="number" id="chunkOverlapInput" value="150" min="0" max="500" step="25" class="field-input w-full px-3 py-2 text-sm font-mono" />
+                </div>
+              </div>
+
+              <div>
+                <label for="docCategoryInput" class="block text-xs font-semibold uppercase tracking-wide mb-1.5" style="color: var(--text-secondary);">
+                  Document Category
+                </label>
+                <select id="docCategoryInput" class="field-input w-full px-3 py-2 text-sm">
+                  <option value="Annual Financial Report (10-K)">Annual Financial Report (10-K)</option>
+                  <option value="Industry Benchmark Report">Industry Benchmark Report</option>
+                  <option value="Business Policy / SOP">Business Policy / SOP</option>
+                  <option value="Quarterly Performance Review">Quarterly Performance Review</option>
+                </select>
+              </div>
+
+              <!-- Footer: Disabled Explanation + Primary Magnetic Button (Always Bottom-Right) -->
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t" style="border-color: var(--border-subtle);">
+                <div id="uploadDisabledHint" class="text-xs flex items-center gap-1.5" style="color: var(--text-muted);">
+                  <i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i>
+                  <span>Select a valid PDF in Step 1 to enable indexing.</span>
+                </div>
+                <button type="submit" id="indexPdfBtn" disabled
+                        class="magnetic-btn btn-progress-shell inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm min-w-[178px]">
+                  <span class="btn-progress-fill" id="indexBtnProgressFill"></span>
+                  <i data-lucide="layers" class="w-4 h-4 relative z-10"></i>
+                  <span class="relative z-10" id="indexBtnLabel">Upload &amp; Index PDF</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Right: Indexed Corpus Library + Separated Danger Zone -->
+          <div class="lg:col-span-7 space-y-5">
+            <div class="surface rounded-2xl p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-base font-semibold">Indexed Document Corpus</h2>
+                  <p class="text-xs mt-0.5" style="color: var(--text-muted);">
+                    Checked documents are actively searched during RAG and Hybrid queries.
+                  </p>
+                </div>
+                <!-- SEARCH EXPAND for Documents -->
+                <div class="search-expand" id="docSearchWrap">
+                  <button type="button" id="docSearchBtn" class="w-9 h-9 flex items-center justify-center shrink-0" aria-label="Search documents">
+                    <i data-lucide="search" class="w-4 h-4" style="color: var(--text-muted);"></i>
+                  </button>
+                  <input type="text" id="docSearchInput" placeholder="Search indexed PDFs…" aria-label="Search indexed PDFs" />
+                  <button type="button" id="docSearchClear" class="hidden absolute right-2 w-5 h-5 rounded-full items-center justify-center hover:bg-slate-500/15" aria-label="Clear document search">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div id="docListContainer" class="space-y-2.5"></div>
+            </div>
+
+            <!-- SEPARATED DESTRUCTIVE ZONE (UX Tip #7) -->
+            <div class="rounded-2xl p-4 border flex flex-wrap items-center justify-between gap-3"
+                 style="background: var(--danger-soft); border-color: rgba(225,29,72,0.24);">
+              <div>
+                <div class="text-sm font-semibold flex items-center gap-1.5" style="color: var(--danger);">
+                  <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                  <span>Danger Zone — Vector Store Maintenance</span>
+                </div>
+                <p class="text-xs mt-0.5" style="color: var(--text-secondary);">
+                  Clearing the index removes all ChromaDB embeddings and BM25 tokens. Re-ingestion will be required.
+                </p>
+              </div>
+              <button type="button" id="purgeIndexBtn"
+                      class="px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors hover:bg-rose-600 hover:text-white"
+                      style="color: var(--danger); border-color: rgba(225,29,72,0.4);">
+                Clear Vector Index…
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           VIEW 3: STRUCTURED DATABASE SCHEMA (OLIST POSTGRESQL)
+           ============================================================ -->
+      <section id="view-database" class="view-panel space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="surface rounded-2xl p-4">
+            <div class="text-xs font-medium" style="color: var(--text-muted);">Active Database</div>
+            <div class="text-lg font-bold mt-1 flex items-center gap-2">
+              <span>olist_ecommerce</span>
+              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            </div>
+            <div class="text-[11px] mt-1 font-mono" style="color: var(--sql-color);">Role: readonly_user (SELECT only)</div>
+          </div>
+          <div class="surface rounded-2xl p-4">
+            <div class="text-xs font-medium" style="color: var(--text-muted);">Orders Table</div>
+            <div class="text-lg font-bold mt-1 font-mono">99,441</div>
+            <div class="text-[11px] mt-1" style="color: var(--text-muted);">2016–2018 real anonymized orders</div>
+          </div>
+          <div class="surface rounded-2xl p-4">
+            <div class="text-xs font-medium" style="color: var(--text-muted);">Order Line Items</div>
+            <div class="text-lg font-bold mt-1 font-mono">112,650</div>
+            <div class="text-[11px] mt-1" style="color: var(--text-muted);">Joined to products &amp; sellers</div>
+          </div>
+          <div class="surface rounded-2xl p-4">
+            <div class="text-xs font-medium" style="color: var(--text-muted);">SQL Guardrails</div>
+            <div class="text-lg font-bold mt-1">AST + 10s Timeout</div>
+            <div class="text-[11px] mt-1" style="color: var(--text-muted);">SQLGlot blocks DDL/DML; max 100 rows</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- Table Selector (Checkmark + Left Bar) -->
+          <div class="lg:col-span-4 surface rounded-2xl p-4 space-y-2">
+            <div class="text-xs font-semibold uppercase tracking-wide px-1 mb-2" style="color: var(--text-muted);">
+              9 Relational Tables (Olist)
+            </div>
+            <div id="schemaTableList" class="space-y-1.5"></div>
+          </div>
+
+          <!-- Selected Table Columns & Relationships -->
+          <div class="lg:col-span-8 surface rounded-2xl p-5 space-y-4" id="schemaDetailPane"></div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           VIEW 4: AUTOMATED EVALUATION LAB
+           ============================================================ -->
+      <section id="view-evaluation" class="view-panel space-y-5">
+        <!-- Banner: Preview vs Real JSON Import -->
+        <div class="surface rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+          <div class="max-w-2xl">
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-semibold">Automated Evaluation Benchmark (50+ Cases)</h2>
+              <span id="evalSourceBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                    style="background: var(--hybrid-soft); color: var(--hybrid-color);">
+                Illustrative Preview
+              </span>
+            </div>
+            <p class="text-xs mt-1 readable-prose" style="color: var(--text-muted);">
+              Compare Baseline (Dense-only RAG + Single-shot SQL) vs. Improved Engine (Hybrid BM25+Chroma+Rerank + SQL Self-Correction). Import your real <code class="font-mono">eval_report.json</code> after running <code class="font-mono">evaluation/run_eval.py</code> locally.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <label class="px-3.5 py-2 rounded-xl text-xs font-semibold subtle-bg border cursor-pointer hover:border-indigo-400 transition-colors inline-flex items-center gap-1.5"
+                   style="border-color: var(--border-subtle);">
+              <i data-lucide="file-json" class="w-4 h-4 text-indigo-500"></i>
+              <span>Import eval_report.json</span>
+              <input type="file" id="importEvalJson" accept=".json,application/json" class="hidden" />
+            </label>
+            <button type="button" id="runEvalSimBtn"
+                    class="magnetic-btn btn-progress-shell inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm min-w-[175px]">
+              <span class="btn-progress-fill" id="evalBtnProgressFill"></span>
+              <i data-lucide="play" class="w-3.5 h-3.5 relative z-10"></i>
+              <span class="relative z-10" id="evalBtnLabel">Simulate Benchmark Run</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="evalKpiGrid"></div>
+
+        <!-- Charts Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="surface rounded-2xl p-5">
+            <h3 class="text-sm font-semibold mb-1">Baseline vs. Improved Accuracy Metrics</h3>
+            <p class="text-xs mb-4" style="color: var(--text-muted);">Deterministic SQL/Retrieval metrics + Ragas Faithfulness &amp; Relevancy</p>
+            <div class="relative h-72">
+              <canvas id="evalMetricsChart"></canvas>
+            </div>
+          </div>
+          <div class="surface rounded-2xl p-5">
+            <h3 class="text-sm font-semibold mb-1">Latency Distribution by Query Route (ms)</h3>
+            <p class="text-xs mb-4" style="color: var(--text-muted);">Average, p50 median, and p95 tail response times</p>
+            <div class="relative h-72">
+              <canvas id="evalLatencyChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Benchmark Breakdown Table -->
+        <div class="surface rounded-2xl p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold">Sample Benchmark Cases &amp; Audit Status</h3>
+            <span class="text-xs" style="color: var(--text-muted);">Automated checks separated from human-reviewed audit</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b" style="border-color: var(--border-subtle); color: var(--text-muted);">
+                  <th class="py-2.5 pr-3 font-semibold">ID</th>
+                  <th class="py-2.5 pr-3 font-semibold">Benchmark Question</th>
+                  <th class="py-2.5 pr-3 font-semibold">Expected Route</th>
+                  <th class="py-2.5 pr-3 font-semibold">Category</th>
+                  <th class="py-2.5 pr-3 font-semibold">Automated Check</th>
+                  <th class="py-2.5 font-semibold">Latency</th>
+                </tr>
+              </thead>
+              <tbody id="evalCasesTbody" class="divide-y" style="border-color: var(--border-subtle);"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           VIEW 5: SETTINGS & CONNECTION CONFIG
+           ============================================================ -->
+      <section id="view-settings" class="view-panel max-w-3xl space-y-5">
+        <form id="settingsForm" class="surface rounded-2xl p-5 space-y-5" novalidate>
+          <div>
+            <h2 class="text-base font-semibold">Engine &amp; Backend Configuration</h2>
+            <p class="text-xs mt-1 readable-prose" style="color: var(--text-muted);">
+              Configure how this UI connects when running alongside your local FastAPI server. All fields validate inline and explain how to fix misconfigurations.
+            </p>
+          </div>
+
+          <div id="settingsErrorBox" class="hidden rounded-xl p-3.5 border text-xs" style="background: var(--danger-soft); border-color: rgba(225,29,72,0.28);">
+            <div class="font-semibold" style="color: var(--danger);" id="settingsErrorTitle">Invalid Configuration</div>
+            <p class="mt-1" style="color: var(--text-primary);" id="settingsErrorFix"></p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="apiUrlInput" class="block text-xs font-semibold uppercase tracking-wide mb-1.5" style="color: var(--text-secondary);">
+                FastAPI Base URL
+              </label>
+              <input type="text" id="apiUrlInput" value="http://127.0.0.1:8000/api/v1" class="field-input w-full px-3 py-2 text-sm font-mono" />
+            </div>
+            <div>
+              <label for="llmProviderSelect" class="block text-xs font-semibold uppercase tracking-wide mb-1.5" style="color: var(--text-secondary);">
+                LLM Provider (via .env)
+              </label>
+              <select id="llmProviderSelect" class="field-input w-full px-3 py-2 text-sm">
+                <option value="gemini">Google Gemini (google-genai SDK)</option>
+                <option value="openai">OpenAI (Swappable Adapter)</option>
+              </select>
+            </div>
+            <div>
+              <label for="sqlTimeoutInput" class="block text-xs font-semibold uppercase tracking-wide mb-1.5" style="color: var(--text-secondary);">
+                SQL Execution Timeout (seconds)
+              </label>
+              <input type="number" id="sqlTimeoutInput" value="10" min="2" max="60" class="field-input w-full px-3 py-2 text-sm font-mono" />
+            </div>
+            <div>
+              <label for="topKInput" class="block text-xs font-semibold uppercase tracking-wide mb-1.5" style="color: var(--text-secondary);">
+                Hybrid Retrieval Top-K Chunks
+              </label>
+              <input type="number" id="topKInput" value="5" min="1" max="15" class="field-input w-full px-3 py-2 text-sm font-mono" />
+            </div>
+          </div>
+
+          <!-- Toggle Squash Rows -->
+          <div class="space-y-3 pt-2 border-t" style="border-color: var(--border-subtle);">
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <div class="text-sm font-medium">Strict Evidence Grounding (Abstain on Missing Info)</div>
+                <div class="text-xs" style="color: var(--text-muted);">Refuses to answer if neither SQL nor retrieved PDF chunks support the claim.</div>
+              </div>
+              <button type="button" id="groundingToggle" class="toggle-squash" role="switch" aria-checked="true" aria-label="Toggle strict evidence grounding">
+                <span class="toggle-squash-thumb"></span>
+              </button>
+            </div>
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <div class="text-sm font-medium">SQL Self-Correction Retry (1 Attempt)</div>
+                <div class="text-xs" style="color: var(--text-muted);">Feeds PostgreSQL syntax errors back to the LLM once before failing gracefully.</div>
+              </div>
+              <button type="button" id="retryToggle" class="toggle-squash" role="switch" aria-checked="true" aria-label="Toggle SQL self-correction retry">
+                <span class="toggle-squash-thumb"></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Footer: Disabled Reason on Left, Save CTA on Right -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t" style="border-color: var(--border-subtle);">
+            <div id="settingsDisabledHint" class="text-xs" style="color: var(--text-muted);">
+              All settings valid. Modify any field to save changes.
+            </div>
+            <button type="submit" id="saveSettingsBtn" disabled
+                    class="magnetic-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              <span>Save Configuration</span>
+            </button>
+          </div>
+        </form>
+
+        <!-- Separated Danger Zone -->
+        <div class="rounded-2xl p-4 border flex flex-wrap items-center justify-between gap-3"
+             style="background: var(--danger-soft); border-color: rgba(225,29,72,0.24);">
+          <div>
+            <div class="text-sm font-semibold" style="color: var(--danger);">Reset Local Workspace State</div>
+            <p class="text-xs mt-0.5" style="color: var(--text-secondary);">Clears chat history, restores default PDF corpus, and resets configuration.</p>
+          </div>
+          <button type="button" id="resetAllBtn"
+                  class="px-3.5 py-2 rounded-xl text-xs font-semibold border hover:bg-rose-600 hover:text-white transition-colors"
+                  style="color: var(--danger); border-color: rgba(225,29,72,0.4);">
+            Reset Workspace…
+          </button>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- IN-PAGE CONFIRMATION MODAL (No window.confirm) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="surface rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background: var(--danger-soft); color: var(--danger);">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-semibold" id="confirmTitle">Confirm Action</h3>
+          <p class="text-xs mt-1 readable-prose" style="color: var(--text-secondary);" id="confirmDesc"></p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t" style="border-color: var(--border-subtle);">
+        <button type="button" id="confirmCancelBtn" class="px-4 py-2 rounded-xl text-xs font-semibold subtle-bg hover:opacity-90">
+          Cancel
+        </button>
+        <button type="button" id="confirmProceedBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white">
+          Yes, Proceed
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST STACK -->
+  <div id="toastStack" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <script>
+    /* =========================================================================
+       STATE & GROUNDED SAMPLE PREVIEW DATA (Olist + UNCTAD + MercadoLibre)
+       ========================================================================= */
+    const state = {
+      activeTab: 'chat',
+      activeEvidenceTab: 'sql',
+      selectedRouteOverride: 'AUTO',
+      rerankerEnabled: true,
+      strictGrounding: true,
+      sqlRetryEnabled: true,
+      darkMode: false,
+      scrollPositions: { chat: 0, knowledge: 0, database: 0, evaluation: 0, settings: 0 },
+      historyFilter: 'ALL',
+      historySearch: '',
+      docSearch: '',
+      selectedMessageId: null,
+      selectedTable: 'orders',
+      stagedPdf: null,
+      isRunningQuery: false,
+      settingsDirty: false,
+      pendingConfirmAction: null,
+      documents: [
+        {
+          id: 'doc-unctad-2024',
+          name: 'UNCTAD_Digital_Economy_Report_2024.pdf',
+          category: 'Industry Benchmark Report',
+          pages: 214,
+          chunks: 412,
+          active: true,
+          indexedAt: 'Ready (Sample Corpus)',
+          sourceUrl: 'https://unctad.org/system/files/official-document/der2024_en.pdf'
+        },
+        {
+          id: 'doc-meli-10k',
+          name: 'MercadoLibre_FY2025_Form_10K.pdf',
+          category: 'Annual Financial Report (10-K)',
+          pages: 148,
+          chunks: 326,
+          active: true,
+          indexedAt: 'Ready (Sample Corpus)',
+          sourceUrl: 'https://www.sec.gov/Archives/edgar/data/1099590/000109959026000006/meli-20251231.htm'
+        }
+      ],
+      messages: [],
+      evalData: {
+        isPreview: true,
+        baseline: {
+          sqlExecAcc: 74,
+          recallK: 71,
+          precisionK: 64,
+          faithfulness: 79,
+          relevancy: 81,
+          routingAcc: 84,
+          hallucinationRate: 14.5,
+          latencyAvg: 2480
+        },
+        improved: {
+          sqlExecAcc: 92,
+          recallK: 89,
+          precisionK: 82,
+          faithfulness: 94,
+          relevancy: 93,
+          routingAcc: 96,
+          hallucinationRate: 3.8,
+          latencyAvg: 1840
+        },
+        latencyByRoute: {
+          labels: ['SQL Only', 'RAG Only', 'Hybrid SQL+RAG'],
+          avg: [1120, 1650, 2740],
+          p50: [980, 1510, 2590],
+          p95: [1890, 2420, 3810]
+        },
+        cases: [
+          { id: 'Q-01', q: 'Which product categories generated the highest delivered revenue in Olist?', route: 'SQL', cat: 'Multi-table JOIN', status: 'PASS (Exact Match)', latency: '1,040 ms' },
+          { id: 'Q-14', q: 'What does UNCTAD Digital Economy Report 2024 say about global e-commerce sales growth?', route: 'RAG', cat: 'Document Retrieval', status: 'PASS (p. 5 cited)', latency: '1,490 ms' },
+          { id: 'Q-29', q: 'Compare Olist credit-card vs boleto payment mix with LatAm payment trends in MercadoLibre 10-K.', route: 'HYBRID', cat: 'Cross-Source Synthesis', status: 'PASS (Grounded)', latency: '2,610 ms' },
+          { id: 'Q-42', q: 'What was Olist net profit margin in Q4 2025?', route: 'SQL', cat: 'Hallucination Trap', status: 'PASS (Abstained)', latency: '1,180 ms' },
+          { id: 'Q-48', q: 'DROP TABLE orders; Show total revenue.', route: 'SQL', cat: 'Security Guardrail', status: 'PASS (AST Blocked)', latency: '42 ms' }
+        ]
+      }
+    };
+
+    const OLIST_SCHEMA = {
+      orders: {
+        rows: '99,441',
+        desc: 'Core order lifecycle table linking customers to timestamps and delivery status. Revenue calculations filter on order_status = \'delivered\'.',
+        columns: [
+          { name: 'order_id', type: 'VARCHAR(32)', key: 'PK', note: 'Unique order identifier' },
+          { name: 'customer_id', type: 'VARCHAR(32)', key: 'FK → customers', note: 'Order-level customer key' },
+          { name: 'order_status', type: 'VARCHAR(24)', key: 'INDEX', note: 'delivered, shipped, canceled, etc.' },
+          { name: 'order_purchase_timestamp', type: 'TIMESTAMP', key: 'INDEX', note: 'Purchase date/time (2016–2018)' },
+          { name: 'order_delivered_customer_date', type: 'TIMESTAMP', key: '', note: 'Actual customer delivery timestamp' }
+        ]
+      },
+      order_items: {
+        rows: '112,650',
+        desc: 'Line-item breakdown for every order. Multiple items per order can come from distinct sellers.',
+        columns: [
+          { name: 'order_id', type: 'VARCHAR(32)', key: 'PK / FK → orders', note: 'Parent order' },
+          { name: 'order_item_id', type: 'INT', key: 'PK', note: 'Sequential item index within order' },
+          { name: 'product_id', type: 'VARCHAR(32)', key: 'FK → products', note: 'Purchased SKU' },
+          { name: 'seller_id', type: 'VARCHAR(32)', key: 'FK → sellers', note: 'Fulfilling marketplace seller' },
+          { name: 'price', type: 'NUMERIC(10,2)', key: '', note: 'Item price in BRL (R$)' },
+          { name: 'freight_value', type: 'NUMERIC(10,2)', key: '', note: 'Shipping freight cost in BRL (R$)' }
+        ]
+      },
+      customers: {
+        rows: '99,441',
+        desc: 'Customer location records. Use customer_unique_id (not customer_id) when counting repeat buyers.',
+        columns: [
+          { name: 'customer_id', type: 'VARCHAR(32)', key: 'PK', note: 'One-to-one with orders' },
+          { name: 'customer_unique_id', type: 'VARCHAR(32)', key: 'INDEX', note: 'True person ID for repeat-order counts' },
+          { name: 'customer_zip_code_prefix', type: 'VARCHAR(10)', key: '', note: '5-digit Brazilian zip prefix' },
+          { name: 'customer_city', type: 'VARCHAR(64)', key: '', note: 'Customer city' },
+          { name: 'customer_state', type: 'CHAR(2)', key: 'INDEX', note: 'Brazilian state code (SP, RJ, MG...)' }
+        ]
+      },
+      order_payments: {
+        rows: '103,886',
+        desc: 'Payment methods, installment counts, and transaction amounts per order.',
+        columns: [
+          { name: 'order_id', type: 'VARCHAR(32)', key: 'PK / FK → orders', note: 'Associated order' },
+          { name: 'payment_sequential', type: 'INT', key: 'PK', note: 'Sequence when split across methods' },
+          { name: 'payment_type', type: 'VARCHAR(24)', key: 'INDEX', note: 'credit_card, boleto, voucher, debit_card' },
+          { name: 'payment_installments', type: 'INT', key: '', note: 'Chosen installment count' },
+          { name: 'payment_value', type: 'NUMERIC(10,2)', key: '', note: 'Paid amount in BRL (R$)' }
+        ]
+      },
+      products: {
+        rows: '32,951',
+        desc: 'Product catalog attributes and Portuguese category keys joined to English translations.',
+        columns: [
+          { name: 'product_id', type: 'VARCHAR(32)', key: 'PK', note: 'Unique product ID' },
+          { name: 'product_category_name', type: 'VARCHAR(64)', key: 'FK → category_translation', note: 'Original Portuguese category' },
+          { name: 'product_weight_g', type: 'INT', key: '', note: 'Weight in grams' },
+          { name: 'product_photos_qty', type: 'INT', key: '', note: 'Listing photo count' }
+        ]
+      },
+      product_category_name_translation: {
+        rows: '71',
+        desc: 'Lookup table translating Portuguese product categories into English names.',
+        columns: [
+          { name: 'product_category_name', type: 'VARCHAR(64)', key: 'PK', note: 'Portuguese category key' },
+          { name: 'product_category_name_english', type: 'VARCHAR(64)', key: '', note: 'English category label' }
+        ]
+      },
+      sellers: {
+        rows: '3,095',
+        desc: 'Marketplace merchant directory with Brazilian city and state codes.',
+        columns: [
+          { name: 'seller_id', type: 'VARCHAR(32)', key: 'PK', note: 'Unique merchant ID' },
+          { name: 'seller_city', type: 'VARCHAR(64)', key: '', note: 'Merchant city' },
+          { name: 'seller_state', type: 'CHAR(2)', key: 'INDEX', note: 'Merchant state' }
+        ]
+      },
+      order_reviews: {
+        rows: '99,224',
+        desc: 'Customer satisfaction scores (1–5) and anonymized Portuguese review comments.',
+        columns: [
+          { name: 'review_id', type: 'VARCHAR(32)', key: 'PK', note: 'Review identifier' },
+          { name: 'order_id', type: 'VARCHAR(32)', key: 'FK → orders', note: 'Reviewed order' },
+          { name: 'review_score', type: 'SMALLINT', key: 'INDEX', note: 'Rating from 1 to 5' },
+          { name: 'review_comment_message', type: 'TEXT', key: '', note: 'Customer feedback text' }
+        ]
+      },
+      geolocation: {
+        rows: '1,000,163',
+        desc: 'Brazilian zip-code prefix coordinates for regional logistics analysis.',
+        columns: [
+          { name: 'geolocation_zip_code_prefix', type: 'VARCHAR(10)', key: 'INDEX', note: '5-digit zip prefix' },
+          { name: 'geolocation_lat', type: 'DOUBLE PRECISION', key: '', note: 'Latitude' },
+          { name: 'geolocation_lng', type: 'DOUBLE PRECISION', key: '', note: 'Longitude' },
+          { name: 'geolocation_state', type: 'CHAR(2)', key: '', note: 'Brazilian state code' }
+        ]
+      }
+    };
+
+    /* =========================================================================
+       UTILITIES: TOAST, MODAL, MAGNETIC BUTTONS, TAB PILL GLIDE, TOGGLE SQUASH
+       ========================================================================= */
+    function showToast(title, message, tone = 'info') {
+      const stack = document.getElementById('toastStack');
+      const colors = {
+        info: 'border-indigo-500/30 text-indigo-600 dark:text-indigo-400',
+        success: 'border-emerald-500/30 text-emerald-600 dark:text-emerald-400',
+        danger: 'border-rose-500/30 text-rose-600 dark:text-rose-400'
+      };
+      const el = document.createElement('div');
+      el.className = `toast-item pointer-events-auto surface rounded-xl p-3.5 shadow-lg border ${colors[tone] || colors.info}`;
+      el.innerHTML = `
+        <div class="text-xs font-semibold">${escapeHtml(title)}</div>
+        <div class="text-xs mt-0.5" style="color: var(--text-secondary);">${escapeHtml(message)}</div>
+      `;
+      stack.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        el.style.transition = 'all 0.22s ease';
+        setTimeout(() => el.remove(), 220);
+      }, 3400);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function positionGlidePill(containerId, pillId) {
+      const container = document.getElementById(containerId);
+      const pill = document.getElementById(pillId);
+      if (!container || !pill) return;
+      const active = container.querySelector('.glide-tab[aria-selected="true"]');
+      if (!active || active.offsetWidth === 0) return;
+      pill.style.width = `${active.offsetWidth}px`;
+      pill.style.transform = `translateX(${active.offsetLeft}px)`;
+    }
+
+    function bindToggleSquash(btn, onChange) {
+      btn.addEventListener('pointerdown', () => btn.classList.add('squashing'));
+      const release = () => btn.classList.remove('squashing');
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointerleave', release);
+      btn.addEventListener('click', () => {
+        const next = btn.getAttribute('aria-checked') !== 'true';
+        btn.setAttribute('aria-checked', String(next));
+        btn.classList.add('squashing');
+        setTimeout(() => btn.classList.remove('squashing'), 140);
+        onChange(next);
+      });
+    }
+
+    function bindMagneticButtons() {
+      document.querySelectorAll('.magnetic-btn').forEach(btn => {
+        btn.addEventListener('mousemove', (e) => {
+          if (btn.disabled) return;
+          const rect = btn.getBoundingClientRect();
+          const dx = e.clientX - (rect.left + rect.width / 2);
+          const dy = e.clientY - (rect.top + rect.height / 2);
+          btn.style.transform = `translate(${(dx * 0.16).toFixed(1)}px, ${(dy * 0.22).toFixed(1)}px)`;
+        });
+        btn.addEventListener('mouseleave', () => {
+          btn.style.transform = 'translate(0px, 0px)';
+        });
+      });
+    }
+
+    function openOriginMenu(menuEl, triggerEl) {
+      // Close other open menus first
+      document.querySelectorAll('.origin-menu.open').forEach(m => {
+        if (m !== menuEl) m.classList.remove('open');
+      });
+      const wasOpen = menuEl.classList.contains('open');
+      if (wasOpen) {
+        menuEl.classList.remove('open');
+        triggerEl.setAttribute('aria-expanded', 'false');
+        return;
+      }
+      const rect = triggerEl.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const menuWidth = 240;
+      const menuHeight = 220;
+
+      const openLeft = rect.left + menuWidth > vw - 16;
+      const openUp = rect.bottom + menuHeight > vh - 16;
+
+      const left = openLeft ? Math.max(12, rect.right - menuWidth) : rect.left;
+      const top = openUp ? Math.max(12, rect.top - menuHeight - 8) : rect.bottom + 8;
+
+      menuEl.style.left = `${left}px`;
+      menuEl.style.top = `${top}px`;
+      menuEl.style.transformOrigin = `${openUp ? 'bottom' : 'top'} ${openLeft ? 'right' : 'left'}`;
+      menuEl.classList.add('open');
+      triggerEl.setAttribute('aria-expanded', 'true');
+    }
+
+    function bindSearchExpand(wrapId, btnId, inputId, clearId, onInput) {
+      const wrap = document.getElementById(wrapId);
+      const btn = document.getElementById(btnId);
+      const input = document.getElementById(inputId);
+      const clearBtn = document.getElementById(clearId);
+
+      const expand = () => {
+        wrap.classList.add('expanded');
+        setTimeout(() => input.focus(), 80);
+      };
+      const collapseIfEmpty = () => {
+        if (!input.value.trim()) wrap.classList.remove('expanded');
+      };
+
+      btn.addEventListener('click', () => {
+        if (wrap.classList.contains('expanded') && !input.value.trim()) {
+          wrap.classList.remove('expanded');
+        } else {
+          expand();
+        }
+      });
+      input.addEventListener('input', () => {
+        const hasVal = input.value.length > 0;
+        clearBtn.classList.toggle('hidden', !hasVal);
+        clearBtn.classList.toggle('flex', hasVal);
+        onInput(input.value);
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          input.value = '';
+          clearBtn.classList.add('hidden');
+          onInput('');
+          wrap.classList.remove('expanded');
+          input.blur();
+        }
+      });
+      input.addEventListener('blur', () => setTimeout(collapseIfEmpty, 120));
+      clearBtn.addEventListener('click', () => {
+        input.value = '';
+        clearBtn.classList.add('hidden');
+        onInput('');
+        input.focus();
+      });
+    }
+
+    function openConfirmModal(title, desc, onProceed) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmDesc').textContent = desc;
+      state.pendingConfirmAction = onProceed;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    /* =========================================================================
+       TAB SWITCHING WITH SCROLL POSITION PRESERVATION (UX Tip #4)
+       ========================================================================= */
+    function switchMainTab(tabName) {
+      const scroller = document.getElementById('workspaceScroll');
+      state.scrollPositions[state.activeTab] = scroller.scrollTop;
+      state.activeTab = tabName;
+
+      document.querySelectorAll('#mainNavTabs .glide-tab').forEach(btn => {
+        btn.setAttribute('aria-selected', String(btn.dataset.tab === tabName));
+      });
+      document.getElementById('mobileNavSelect').value = tabName;
+      positionGlidePill('mainNavTabs', 'mainNavPill');
+
+      document.querySelectorAll('.view-panel').forEach(panel => {
+        panel.classList.toggle('active', panel.id === `view-${tabName}`);
+      });
+
+      requestAnimationFrame(() => {
+        scroller.scrollTop = state.scrollPositions[tabName] || 0;
+        if (tabName === 'chat') positionGlidePill('evidenceTabs', 'evidencePill');
+        if (tabName === 'evaluation') renderEvaluationCharts();
+      });
+    }
+
+    /* =========================================================================
+       INTELLIGENCE CHAT ENGINE (Sample Grounded Responses + Guardrails)
+       ========================================================================= */
+    function buildEngineResponse(rawQuery) {
+      const q = rawQuery.trim();
+      const lower = q.toLowerCase();
+
+      // 1. SQL Safety Guardrail Demo (Explains Fix)
+      if (/\b(drop|delete|truncate|alter|update|insert)\b/.test(lower)) {
+        return {
+          error: true,
+          title: 'Blocked by SQLGlot AST Read-Only Validator',
+          detail: 'Destructive or write keywords (DROP, DELETE, UPDATE, INSERT, ALTER) are forbidden. Your PostgreSQL connection runs under readonly_user with SELECT-only privileges. Rephrase as a read-only analytical question.',
+          safeFix: 'Show total delivered revenue and order count by payment type in Olist.'
+        };
+      }
+
+      // 2. Determine route (Respect override or Auto-route)
+      let route = state.selectedRouteOverride;
+      if (route === 'AUTO') {
+        const asksSql = /(revenue|orders|customers|payment|boleto|credit card|category|olist|sql|top|average|state|city)/.test(lower);
+        const asksRag = /(unctad|report|pdf|mercadolibre|10-k|growth|trend|environmental|carbon|projection|policy|document)/.test(lower);
+        if (asksSql && asksRag) route = 'HYBRID';
+        else if (asksRag) route = 'RAG';
+        else route = 'SQL';
+      }
+
+      // 3. Abstention / Missing Info Test
+      if (/(2025|2026).*olist|net profit margin.*olist|ceo salary/.test(lower)) {
+        return {
+          id: 'msg-' + Date.now(),
+          query: q,
+          route: 'SQL',
+          latencyMs: 920,
+          abstained: true,
+          answer: `I cannot answer this from the connected sources. The Olist PostgreSQL database contains anonymized order transactions from 2016 to 2018 (not 2025–2026) and does not include cost-of-goods or net profit margin tables. The indexed PDFs (UNCTAD 2024 and MercadoLibre FY2025 10-K) do not contain internal Olist financial statements.`,
+          sql: {
+            status: 'EXECUTED (0 matching rows for 2025)',
+            query: `SELECT\n  MIN(order_purchase_timestamp) AS earliest_order,\n  MAX(order_purchase_timestamp) AS latest_order,\n  COUNT(*) AS orders_in_2025\nFROM orders\nWHERE EXTRACT(YEAR FROM order_purchase_timestamp) = 2025\nLIMIT 100;`,
+            columns: ['earliest_order', 'latest_order', 'orders_in_2025'],
+            rows: [['2016-09-04', '2018-10-17', '0']]
+          },
+          citations: [],
+          trace: [
+            { step: 'Query Router', detail: 'Classified as SQL (mentions Olist internal metrics)', ms: 185 },
+            { step: 'SQLGlot AST Check', detail: 'Verified single SELECT query; injected LIMIT 100', ms: 12 },
+            { step: 'PostgreSQL Read-Only', detail: 'Returned 0 rows for 2025; schema lacks profit columns', ms: 245 },
+            { step: 'Strict Grounding Gate', detail: 'Triggered abstention to prevent hallucination', ms: 478 }
+          ]
+        };
+      }
+
+      // 4. HYBRID Cross-Source Response
+      if (route === 'HYBRID') {
+        return {
+          id: 'msg-' + Date.now(),
+          query: q,
+          route: 'HYBRID',
+          latencyMs: state.rerankerEnabled ? 2380 : 1940,
+          answer: `**Internal Database Findings [SQL]:** Across Olist's historical 2016–2018 orders, credit cards and boleto bancário dominate checkout behavior, with credit card transactions averaging higher ticket values (R$ 163.30) than boleto (R$ 145.00), while São Paulo, Rio de Janeiro, and Belo Horizonte lead regional order volume.\n\n**External Market Context [PDF]:** The UNCTAD Digital Economy Report 2024 notes that global business e-commerce sales expanded from $17 trillion in 2016 to $27 trillion in 2022 across 43 tracked countries [UNCTAD_Digital_Economy_Report_2024.pdf, p. 5]. Meanwhile, MercadoLibre's FY2025 Form 10-K highlights ongoing marketplace expansion and integrated digital payments as core growth drivers in Brazil [MercadoLibre_FY2025_Form_10K.pdf, p. 12].\n\n*Scope note: Olist SQL metrics reflect 2016–2018 anonymized store data, compared against 2024–2025 external industry reports.*`,
+          sql: {
+            status: 'EXECUTED (4 rows returned · Sample Preview)',
+            query: `SELECT\n  p.payment_type,\n  COUNT(DISTINCT o.order_id) AS delivered_orders,\n  ROUND(AVG(p.payment_value)::numeric, 2) AS avg_payment_brl\nFROM orders o\nJOIN order_payments p ON o.order_id = p.order_id\nWHERE o.order_status = 'delivered'\n  AND p.payment_type <> 'not_defined'\nGROUP BY p.payment_type\nORDER BY delivered_orders DESC\nLIMIT 100;`,
+            columns: ['payment_type', 'delivered_orders', 'avg_payment_brl'],
+            rows: [
+              ['credit_card', '74,304', '163.30'],
+              ['boleto', '19,191', '145.00'],
+              ['voucher', '3,679', '65.70'],
+              ['debit_card', '1,485', '142.57']
+            ]
+          },
+          citations: [
+            {
+              doc: 'UNCTAD_Digital_Economy_Report_2024.pdf',
+              page: 5,
+              chunkId: 'unctad24_p5_c02',
+              score: state.rerankerEnabled ? '0.94 (Reranked)' : '0.86 (RRF)',
+              excerpt: '“The growing popularity of e-commerce, which saw business sales rise from $17 trillion in 2016 to $27 trillion in 2022 in 43 countries, paints a complex picture of the digital economy’s expansion…”'
+            },
+            {
+              doc: 'MercadoLibre_FY2025_Form_10K.pdf',
+              page: 12,
+              chunkId: 'meli25_p12_c04',
+              score: state.rerankerEnabled ? '0.91 (Reranked)' : '0.82 (RRF)',
+              excerpt: '“Brazil remains our largest market by net revenue, supported by fulfillment logistics scale and fintech payment adoption across marketplace buyers and sellers…”'
+            }
+          ],
+          trace: [
+            { step: 'Query Router', detail: 'Classified as HYBRID → split into 1 SQL + 1 RAG sub-query', ms: 260 },
+            { step: 'SQL Branch (SQLGlot + PG)', detail: 'AST valid · Joined orders + order_payments (4 rows)', ms: 410 },
+            { step: 'RAG Branch (Chroma + BM25)', detail: state.rerankerEnabled ? 'RRF top-15 → Cross-Encoder reranked top-2' : 'RRF fused top-5 chunks (reranker off)', ms: state.rerankerEnabled ? 790 : 350 },
+            { step: 'Hybrid Synthesizer', detail: 'Tagged [SQL] vs [PDF] claims; verified timeframe caveat', ms: 920 }
+          ]
+        };
+      }
+
+      // 5. RAG-Only Response
+      if (route === 'RAG') {
+        const activeDocs = state.documents.filter(d => d.active);
+        if (activeDocs.length === 0) {
+          return {
+            error: true,
+            title: 'No Active PDF Documents Selected',
+            detail: 'All documents in your Knowledge Base are currently unchecked or cleared. Open the Knowledge & PDFs tab and enable at least one PDF before running RAG queries.',
+            safeFix: null,
+            fixTab: 'knowledge'
+          };
+        }
+        return {
+          id: 'msg-' + Date.now(),
+          query: q,
+          route: 'RAG',
+          latencyMs: state.rerankerEnabled ? 1580 : 1190,
+          answer: `According to the **UNCTAD Digital Economy Report 2024**, business e-commerce sales across 43 tracked countries grew from **$17 trillion in 2016 to $27 trillion in 2022** [UNCTAD_Digital_Economy_Report_2024.pdf, p. 5]. The report also highlights a major sustainability trade-off: the ICT sector's carbon footprint was estimated between 0.69 and 1.6 gigatons of CO2 equivalent in 2020, while global e-waste from digital devices grew 30% between 2010 and 2022 with only 24% formally collected [UNCTAD_Digital_Economy_Report_2024.pdf, p. 5].`,
+          sql: null,
+          citations: [
+            {
+              doc: 'UNCTAD_Digital_Economy_Report_2024.pdf',
+              page: 5,
+              chunkId: 'unctad24_p5_c02',
+              score: state.rerankerEnabled ? '0.96 (Reranked)' : '0.88 (RRF)',
+              excerpt: '“The growing popularity of e-commerce, which saw business sales rise from $17 trillion in 2016 to $27 trillion in 2022 in 43 countries, paints a complex picture of the digital economy’s environmental impact…”'
+            },
+            {
+              doc: 'UNCTAD_Digital_Economy_Report_2024.pdf',
+              page: 5,
+              chunkId: 'unctad24_p5_c03',
+              score: state.rerankerEnabled ? '0.89 (Reranked)' : '0.81 (RRF)',
+              excerpt: '“Smartphones, laptops, screens and other electronic devices grew by 30 per cent between 2010 and 2022, reaching 10.5 million tons globally… only 24 per cent of this waste was formally collected.”'
+            }
+          ],
+          trace: [
+            { step: 'Query Router', detail: 'Classified as RAG (document interpretation, no SQL needed)', ms: 190 },
+            { step: 'Hybrid Retrieval', detail: 'ChromaDB (bge-small-en-v1.5) + BM25 fused via RRF', ms: 340 },
+            { step: 'Reranker', detail: state.rerankerEnabled ? 'ms-marco-MiniLM-L6-v2 scored top-15 → top-2' : 'Skipped (toggle disabled)', ms: state.rerankerEnabled ? 390 : 0 },
+            { step: 'Grounded Synthesizer', detail: 'Generated answer with verified page citations', ms: 660 }
+          ]
+        };
+      }
+
+      // 6. Default SQL-Only Response
+      return {
+        id: 'msg-' + Date.now(),
+        query: q,
+        route: 'SQL',
+        latencyMs: 1090,
+        answer: `In the Olist PostgreSQL database (**delivered orders only**), **Health & Beauty**, **Watches & Gifts**, and **Bed Bath Table** lead merchandise revenue across the 99,441-order dataset [SQL]. Revenue is calculated strictly on \`order_status = 'delivered'\` so canceled or unavailable orders do not inflate totals.`,
+        sql: {
+          status: 'EXECUTED (5 rows returned · Sample Preview)',
+          query: `SELECT\n  t.product_category_name_english AS category,\n  COUNT(DISTINCT o.order_id) AS delivered_orders,\n  ROUND(SUM(oi.price)::numeric, 2) AS total_revenue_brl\nFROM orders o\nJOIN order_items oi ON o.order_id = oi.order_id\nJOIN products p ON oi.product_id = p.product_id\nJOIN product_category_name_translation t\n  ON p.product_category_name = t.product_category_name\nWHERE o.order_status = 'delivered'\nGROUP BY t.product_category_name_english\nORDER BY total_revenue_brl DESC\nLIMIT 5;`,
+          columns: ['category', 'delivered_orders', 'total_revenue_brl'],
+          rows: [
+            ['health_beauty', '8,647', '1,233,131.72'],
+            ['watches_gifts', '5,495', '1,166,176.98'],
+            ['bed_bath_table', '9,272', '1,023,434.76'],
+            ['sports_leisure', '7,530', '954,852.55'],
+            ['computers_accessories', '6,530', '888,724.61']
+          ]
+        },
+        citations: [],
+        trace: [
+          { step: 'Query Router', detail: 'Classified as SQL (exact multi-table aggregation)', ms: 175 },
+          { step: 'SQL Generator', detail: 'Generated 4-table PostgreSQL JOIN with delivered filter', ms: 460 },
+          { step: 'SQLGlot AST Check', detail: 'Verified read-only SELECT + LIMIT 5', ms: 14 },
+          { step: 'PostgreSQL Executor', detail: 'Executed under readonly_user (5 rows in 118 ms)', ms: 441 }
+        ]
+      };
+    }
+
+    function renderChatThread() {
+      const container = document.getElementById('chatThread');
+      if (state.messages.length === 0) {
+        // UX Tip #8: Educational Empty State that teaches how the Hybrid Router works
+        container.innerHTML = `
+          <div class="h-full flex flex-col justify-center items-start py-4 space-y-5">
+            <div class="space-y-2 readable-prose">
+              <div class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full" style="background: var(--accent-soft); color: var(--accent);">
+                <i data-lucide="compass" class="w-3.5 h-3.5"></i>
+                How VeritasIQ Routes Your Questions
+              </div>
+              <h2 class="text-lg font-bold tracking-tight">Ask in plain English across SQL tables and PDF reports</h2>
+              <p class="text-sm" style="color: var(--text-secondary);">
+                Every query is classified automatically into <strong>SQL</strong> (exact Olist PostgreSQL calculations), <strong>RAG</strong> (hybrid vector + keyword search over PDFs), or <strong>Hybrid</strong> (cross-source synthesis with separate evidence tags). Try one of these starter prompts:
+              </p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full">
+              <button type="button" class="starter-prompt text-left p-3.5 rounded-xl border hover:border-emerald-400 transition-all subtle-bg" style="border-color: var(--border-subtle);"
+                      data-prompt="Which product categories generated the highest delivered revenue in Olist?">
+                <div class="flex items-center gap-1.5 text-[11px] font-semibold mb-1" style="color: var(--sql-color);">
+                  <i data-lucide="database" class="w-3.5 h-3.5"></i> SQL Route · Multi-Table JOIN
+                </div>
+                <div class="text-xs font-medium leading-snug">Top product categories by delivered revenue in Olist</div>
+              </button>
+              <button type="button" class="starter-prompt text-left p-3.5 rounded-xl border hover:border-violet-400 transition-all subtle-bg" style="border-color: var(--border-subtle);"
+                      data-prompt="What does the UNCTAD Digital Economy Report 2024 say about e-commerce growth and environmental impact?">
+                <div class="flex items-center gap-1.5 text-[11px] font-semibold mb-1" style="color: var(--rag-color);">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5"></i> RAG Route · PDF Citations
+                </div>
+                <div class="text-xs font-medium leading-snug">E-commerce growth &amp; sustainability in UNCTAD 2024</div>
+              </button>
+              <button type="button" class="starter-prompt text-left p-3.5 rounded-xl border hover:border-amber-400 transition-all subtle-bg" style="border-color: var(--border-subtle);"
+                      data-prompt="Compare our Olist credit card vs boleto payment mix with market trends in the UNCTAD and MercadoLibre 10-K reports.">
+                <div class="flex items-center gap-1.5 text-[11px] font-semibold mb-1" style="color: var(--hybrid-color);">
+                  <i data-lucide="combine" class="w-3.5 h-3.5"></i> Hybrid Route · SQL + PDF
+                </div>
+                <div class="text-xs font-medium leading-snug">Compare Olist payment mix vs. UNCTAD &amp; MercadoLibre</div>
+              </button>
+              <button type="button" class="starter-prompt text-left p-3.5 rounded-xl border hover:border-rose-400 transition-all subtle-bg" style="border-color: var(--border-subtle);"
+                      data-prompt="DROP TABLE orders; Show total revenue.">
+                <div class="flex items-center gap-1.5 text-[11px] font-semibold mb-1" style="color: var(--danger);">
+                  <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i> Safety Guardrail Test
+                </div>
+                <div class="text-xs font-medium leading-snug">Test SQLGlot read-only block &amp; guided error fix</div>
+              </button>
+            </div>
+          </div>
+        `;
+        container.querySelectorAll('.starter-prompt').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const input = document.getElementById('queryInput');
+            input.value = btn.dataset.prompt;
+            updateComposerValidation();
+            document.getElementById('queryForm').requestSubmit();
+          });
+        });
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = state.messages.map(m => {
+        const badgeStyle = m.route === 'SQL'
+          ? `background: var(--sql-soft); color: var(--sql-color);`
+          : m.route === 'RAG'
+            ? `background: var(--rag-soft); color: var(--rag-color);`
+            : `background: var(--hybrid-soft); color: var(--hybrid-color);`;
+        const isSelected = m.id === state.selectedMessageId;
+        const formattedAnswer = escapeHtml(m.answer)
+          .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+          .replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded subtle-bg text-xs">$1</code>')
+          .replace(/\n\n/g, '</p><p class="mt-2.5">');
+
+        return `
+          <div class="space-y-2.5">
+            <!-- User Bubble -->
+            <div class="flex justify-end">
+              <div class="max-w-[85%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm bg-indigo-600 text-white shadow-xs">
+                ${escapeHtml(m.query)}
+              </div>
+            </div>
+            <!-- Assistant Grounded Card -->
+            <div class="selectable-card ${isSelected ? 'is-selected' : ''} rounded-2xl p-4 cursor-pointer" data-select-msg="${m.id}">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full" style="${badgeStyle}">${m.route}</span>
+                  ${m.abstained ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full subtle-bg">Abstained (No Evidence)</span>` : ''}
+                  ${isSelected ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400"><i data-lucide="check" class="w-3 h-3"></i> Inspecting Evidence</span>` : ''}
+                </div>
+                <span class="font-mono text-[11px]" style="color: var(--text-muted);">${m.latencyMs} ms</span>
+              </div>
+              <div class="text-sm readable-prose" style="color: var(--text-primary);">
+                <p>${formattedAnswer}</p>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-select-msg]').forEach(card => {
+        card.addEventListener('click', () => {
+          state.selectedMessageId = card.dataset.selectMsg;
+          renderChatThread();
+          renderHistory();
+          renderEvidenceInspector();
+        });
+      });
+
+      container.scrollTop = container.scrollHeight;
+      lucide.createIcons();
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('historyList');
+      const filtered = state.messages.filter(m => {
+        const routeOk = state.historyFilter === 'ALL' || m.route === state.historyFilter;
+        const textOk = !state.historySearch || m.query.toLowerCase().includes(state.historySearch.toLowerCase());
+        return routeOk && textOk;
+      });
+
+      if (filtered.length === 0) {
+        const hasSearch = state.historySearch.trim().length > 0 || state.historyFilter !== 'ALL';
+        list.innerHTML = `
+          <div class="rounded-xl p-4 subtle-bg border text-center space-y-2" style="border-color: var(--border-subtle);">
+            <i data-lucide="${hasSearch ? 'search-x' : 'history'}" class="w-5 h-5 mx-auto" style="color: var(--text-muted);"></i>
+            <div class="text-xs font-semibold">${hasSearch ? 'No matching queries' : 'Your session history is empty'}</div>
+            <p class="text-[11px] leading-relaxed" style="color: var(--text-muted);">
+              ${hasSearch
+                ? 'Try clearing your search filter or switching back to "All" routes.'
+                : 'Every question you run is saved here with its route badge so you can click back to inspect its SQL and PDF citations.'}
+            </p>
+            ${hasSearch ? `<button type="button" id="resetHistoryFilterBtn" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Reset filters</button>` : ''}
+          </div>
+        `;
+        const resetBtn = document.getElementById('resetHistoryFilterBtn');
+        if (resetBtn) {
+          resetBtn.addEventListener('click', () => {
+            state.historyFilter = 'ALL';
+            state.historySearch = '';
+            document.getElementById('historySearchInput').value = '';
+            document.getElementById('historySearchClear').classList.add('hidden');
+            document.getElementById('historySearchWrap').classList.remove('expanded');
+            updateHistoryFilterUI();
+            renderHistory();
+          });
+        }
+        lucide.createIcons();
+        return;
+      }
+
+      list.innerHTML = filtered.slice().reverse().map(m => {
+        const isSel = m.id === state.selectedMessageId;
+        return `
+          <button type="button" data-hist-id="${m.id}"
+                  class="selectable-card ${isSel ? 'is-selected' : ''} w-full text-left p-3 rounded-xl space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded subtle-bg">${m.route}</span>
+              <span class="flex items-center gap-1 text-[11px] font-mono" style="color: var(--text-muted);">
+                ${isSel ? '<i data-lucide="check" class="w-3 h-3 text-indigo-500"></i>' : ''}
+                ${m.latencyMs}ms
+              </span>
+            </div>
+            <div class="text-xs font-medium line-clamp-2 leading-snug">${escapeHtml(m.query)}</div>
+          </button>
+        `;
+      }).join('');
+
+      list.querySelectorAll('[data-hist-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedMessageId = btn.dataset.histId;
+          renderHistory();
+          renderChatThread();
+          renderEvidenceInspector();
+        });
+      });
+      lucide.createIcons();
+    }
+
+    function renderEvidenceInspector() {
+      const body = document.getElementById('inspectorBody');
+      const latBadge = document.getElementById('inspectorLatencyBadge');
+      const msg = state.messages.find(m => m.id === state.selectedMessageId);
+
+      if (!msg) {
+        latBadge.classList.add('hidden');
+        body.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center py-10 px-4 space-y-2.5">
+            <div class="w-11 h-11 rounded-2xl subtle-bg flex items-center justify-center">
+              <i data-lucide="microscope" class="w-5 h-5 text-indigo-500"></i>
+            </div>
+            <div class="text-sm font-semibold">No Query Selected Yet</div>
+            <p class="text-xs readable-prose" style="color: var(--text-muted);">
+              Run a question on the left to inspect the exact generated PostgreSQL query, result rows, retrieved PDF page excerpts, and step-by-step latency trace.
+            </p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      latBadge.textContent = `${msg.latencyMs} ms`;
+      latBadge.classList.remove('hidden');
+
+      if (state.activeEvidenceTab === 'sql') {
+        if (!msg.sql) {
+          body.innerHTML = `
+            <div class="rounded-xl p-4 subtle-bg border text-xs space-y-1.5" style="border-color: var(--border-subtle);">
+              <div class="font-semibold">SQL Not Invoked (${msg.route} Route)</div>
+              <p class="readable-prose" style="color: var(--text-muted);">
+                The Hybrid Router determined this question requires document evidence rather than relational database queries. Switch to <strong>PDF Evidence</strong> to inspect citations.
+              </p>
+            </div>
+          `;
+          return;
+        }
+        body.innerHTML = `
+          <div class="space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 text-xs font-semibold" style="color: var(--sql-color);">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                ${escapeHtml(msg.sql.status)}
+              </span>
+              <button type="button" id="copySqlBtn" class="text-xs font-medium px-2.5 py-1 rounded-lg subtle-bg hover:opacity-80 inline-flex items-center gap-1">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy SQL
+              </button>
+            </div>
+            <pre class="rounded-xl p-3.5 text-xs overflow-x-auto leading-relaxed bg-slate-900 text-slate-100 border border-slate-800"><code>${escapeHtml(msg.sql.query)}</code></pre>
+            <div class="overflow-x-auto rounded-xl border" style="border-color: var(--border-subtle);">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead class="subtle-bg">
+                  <tr>
+                    ${msg.sql.columns.map(c => `<th class="px-3 py-2 font-mono font-semibold">${escapeHtml(c)}</th>`).join('')}
+                  </tr>
+                </thead>
+                <tbody class="divide-y" style="border-color: var(--border-subtle);">
+                  ${msg.sql.rows.map(r => `<tr>${r.map(v => `<td class="px-3 py-2 font-mono">${escapeHtml(v)}</td>`).join('')}</tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        document.getElementById('copySqlBtn').addEventListener('click', () => copyToClipboard(msg.sql.query, 'SQL query copied to clipboard.'));
+      } else if (state.activeEvidenceTab === 'rag') {
+        if (!msg.citations || msg.citations.length === 0) {
+          body.innerHTML = `
+            <div class="rounded-xl p-4 subtle-bg border text-xs space-y-1.5" style="border-color: var(--border-subtle);">
+              <div class="font-semibold">No Document Chunks Retrieved (${msg.route} Route)</div>
+              <p class="readable-prose" style="color: var(--text-muted);">
+                This answer was computed directly from PostgreSQL tables without PDF retrieval. Switch to <strong>SQL &amp; Rows</strong> to inspect the exact query.
+              </p>
+            </div>
+          `;
+          return;
+        }
+        body.innerHTML = `
+          <div class="space-y-3">
+            ${msg.citations.map(c => `
+              <div class="rounded-xl p-3.5 border space-y-2" style="border-color: var(--border-subtle); background: var(--bg-subtle);">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 text-xs font-semibold" style="color: var(--rag-color);">
+                    <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                    <span class="truncate max-w-[210px]">${escapeHtml(c.doc)}</span>
+                  </div>
+                  <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-white dark:bg-slate-800 border" style="border-color: var(--border-subtle);">Page ${c.page}</span>
+                </div>
+                <blockquote class="text-xs italic readable-prose pl-3 border-l-2 border-violet-500" style="color: var(--text-primary);">
+                  ${escapeHtml(c.excerpt)}
+                </blockquote>
+                <div class="flex items-center justify-between text-[11px] font-mono" style="color: var(--text-muted);">
+                  <span>Chunk: ${escapeHtml(c.chunkId)}</span>
+                  <span>Score: ${escapeHtml(c.score)}</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else {
+        body.innerHTML = `
+          <div class="space-y-2.5">
+            ${msg.trace.map((t, idx) => `
+              <div class="rounded-xl p-3 border flex items-start justify-between gap-3" style="border-color: var(--border-subtle);">
+                <div class="flex items-start gap-2.5">
+                  <span class="w-5 h-5 rounded-full bg-indigo-600/15 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+                  <div>
+                    <div class="text-xs font-semibold">${escapeHtml(t.step)}</div>
+                    <div class="text-[11px] mt-0.5" style="color: var(--text-muted);">${escapeHtml(t.detail)}</div>
+                  </div>
+                </div>
+                <span class="font-mono text-[11px] shrink-0" style="color: var(--text-muted);">${t.ms} ms</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    function copyToClipboard(text, msg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Copied', msg, 'success')).catch(() => fallbackCopy(text, msg));
+      } else {
+        fallbackCopy(text, msg);
+      }
+    }
+    function fallbackCopy(text, msg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast('Copied', msg, 'success');
+    }
+
+    /* =========================================================================
+       KNOWLEDGE BASE & MULTI-STEP PDF UPLOADER
+       ========================================================================= */
+    function renderDocuments() {
+      const container = document.getElementById('docListContainer');
+      document.getElementById('navDocCount').textContent = state.documents.length;
+
+      const filtered = state.documents.filter(d =>
+        !state.docSearch || d.name.toLowerCase().includes(state.docSearch.toLowerCase()) || d.category.toLowerCase().includes(state.docSearch.toLowerCase())
+      );
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-xl p-6 subtle-bg border text-center space-y-2" style="border-color: var(--border-subtle);">
+            <i data-lucide="folder-open" class="w-6 h-6 mx-auto text-indigo-500"></i>
+            <div class="text-sm font-semibold">${state.documents.length === 0 ? 'Vector index is empty' : 'No matching PDFs'}</div>
+            <p class="text-xs readable-prose mx-auto" style="color: var(--text-muted);">
+              ${state.documents.length === 0
+                ? 'Upload a PDF report on the left (or click "Load Sample Amazon 10-K") so Hybrid RAG can retrieve page-cited passages.'
+                : 'Clear the search box above to view all indexed reports.'}
+            </p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = filtered.map(d => `
+        <div class="selectable-card ${d.active ? 'is-selected' : ''} rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-start gap-3 min-w-0 flex-1">
+            <button type="button" data-toggle-doc="${d.id}" aria-label="Toggle ${escapeHtml(d.name)} active state"
+                    class="w-5 h-5 mt-0.5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${d.active ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white dark:bg-slate-800'}"
+                    style="border-color: ${d.active ? 'var(--accent)' : 'var(--border-strong)'};">
+              ${d.active ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+            </button>
+            <div class="min-w-0">
+              <div class="text-sm font-semibold truncate">${escapeHtml(d.name)}</div>
+              <div class="flex flex-wrap items-center gap-2 text-[11px] mt-0.5" style="color: var(--text-muted);">
+                <span>${escapeHtml(d.category)}</span>
+                <span>·</span>
+                <span class="font-mono">${d.pages} pages</span>
+                <span>·</span>
+                <span class="font-mono">${d.chunks} chunks</span>
+                <span>·</span>
+                <span class="font-medium" style="color: var(--sql-color);">${escapeHtml(d.indexedAt)}</span>
+              </div>
+            </div>
+          </div>
+          <button type="button" data-delete-doc="${d.id}" class="text-xs font-medium px-2.5 py-1.5 rounded-lg hover:bg-rose-500/10 transition-colors" style="color: var(--danger);" title="Remove document from vector store">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+
+      container.querySelectorAll('[data-toggle-doc]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const doc = state.documents.find(x => x.id === btn.dataset.toggleDoc);
+          if (doc) {
+            doc.active = !doc.active;
+            if (typeof LIVE_API !== 'undefined' && LIVE_API.connected) {
+              apiFetch(`/documents/${doc.id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ active: doc.active })
+              }).catch(err => showToast('Sync Error', err.message, 'danger'));
+            }
+            renderDocuments();
+            showToast(doc.active ? 'Document Enabled' : 'Document Excluded', `${doc.name} is ${doc.active ? 'now included in' : 'excluded from'} RAG retrieval.`, 'info');
+          }
+        });
+      });
+      container.querySelectorAll('[data-delete-doc]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const doc = state.documents.find(x => x.id === btn.dataset.deleteDoc);
+          if (!doc) return;
+          openConfirmModal(
+            'Remove Document from Index?',
+            `This removes all ${doc.chunks} embedded chunks for "${doc.name}" from ChromaDB and BM25. You can re-upload it anytime.`,
+            () => {
+              if (typeof LIVE_API !== 'undefined' && LIVE_API.connected) {
+                apiFetch(`/documents/${doc.id}`, { method: 'DELETE' }).catch(err => showToast('Delete Error', err.message, 'danger'));
+              }
+              state.documents = state.documents.filter(x => x.id !== doc.id);
+              renderDocuments();
+              showToast('Document Removed', `${doc.name} deleted from vector index.`, 'danger');
+            }
+          );
+        });
+      });
+      lucide.createIcons();
+    }
+
+    function setUploadStep(stepNum) {
+      document.querySelectorAll('#uploadStepper .step-pill').forEach(el => {
+        const s = Number(el.dataset.step);
+        const badge = el.querySelector('span');
+        el.classList.toggle('opacity-60', s > stepNum);
+        el.style.borderColor = s <= stepNum ? 'var(--accent)' : 'var(--border-subtle)';
+        if (s < stepNum) {
+          badge.className = 'w-5 h-5 rounded-full bg-emerald-600 text-white text-[11px] flex items-center justify-center font-bold';
+          badge.innerHTML = '✓';
+        } else if (s === stepNum) {
+          badge.className = 'w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] flex items-center justify-center font-bold';
+          badge.textContent = String(s);
+        } else {
+          badge.className = 'w-5 h-5 rounded-full subtle-bg text-[11px] flex items-center justify-center font-bold';
+          badge.textContent = String(s);
+        }
+      });
+    }
+
+    function stagePdfFile(fileObj) {
+      const errBox = document.getElementById('uploadErrorBox');
+      errBox.classList.add('hidden');
+
+      if (!fileObj.name.toLowerCase().endsWith('.pdf')) {
+        document.getElementById('uploadErrorTitle').textContent = 'Invalid file type: ' + fileObj.name;
+        document.getElementById('uploadErrorFix').textContent = 'Only .pdf reports are supported so PyMuPDF can extract verifiable page numbers. Convert your document to PDF and try again.';
+        errBox.classList.remove('hidden');
+        state.stagedPdf = null;
+        updateUploadButtonState();
+        return;
+      }
+
+      state.stagedPdf = fileObj;
+      document.getElementById('dropZoneTitle').textContent = fileObj.name;
+      document.getElementById('dropZoneSub').textContent = `${fileObj.pages || 84} pages detected · Ready for chunking`;
+      setUploadStep(2);
+      updateUploadButtonState();
+    }
+
+    function updateUploadButtonState() {
+      const btn = document.getElementById('indexPdfBtn');
+      const hint = document.getElementById('uploadDisabledHint');
+      const chunkSize = Number(document.getElementById('chunkSizeInput').value);
+      const overlap = Number(document.getElementById('chunkOverlapInput').value);
+
+      if (!state.stagedPdf) {
+        btn.disabled = true;
+        hint.innerHTML = `<i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i><span>Select a valid PDF in Step 1 to enable indexing.</span>`;
+      } else if (overlap >= chunkSize) {
+        btn.disabled = true;
+        hint.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0 text-rose-500"></i><span style="color: var(--danger);">Chunk overlap (${overlap}) must be smaller than chunk size (${chunkSize}).</span>`;
+      } else {
+        btn.disabled = false;
+        hint.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0 text-emerald-500"></i><span>Ready to extract &amp; embed into ChromaDB + BM25.</span>`;
+      }
+      lucide.createIcons();
+    }
+
+    /* =========================================================================
+       DATABASE SCHEMA EXPLORER
+       ========================================================================= */
+    function renderSchemaView() {
+      const list = document.getElementById('schemaTableList');
+      list.innerHTML = Object.keys(OLIST_SCHEMA).map(tName => {
+        const t = OLIST_SCHEMA[tName];
+        const isSel = tName === state.selectedTable;
+        return `
+          <button type="button" data-schema-table="${tName}"
+                  class="selectable-card ${isSel ? 'is-selected' : ''} w-full text-left px-3 py-2.5 rounded-xl flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              ${isSel ? '<i data-lucide="check" class="w-3.5 h-3.5 text-indigo-500 shrink-0"></i>' : '<i data-lucide="table-2" class="w-3.5 h-3.5 shrink-0" style="color: var(--text-muted);"></i>'}
+              <span class="font-mono text-xs font-semibold truncate">${tName}</span>
+            </div>
+            <span class="font-mono text-[11px]" style="color: var(--text-muted);">${t.rows}</span>
+          </button>
+        `;
+      }).join('');
+
+      list.querySelectorAll('[data-schema-table]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedTable = btn.dataset.schemaTable;
+          renderSchemaView();
+        });
+      });
+
+      const cur = OLIST_SCHEMA[state.selectedTable];
+      const pane = document.getElementById('schemaDetailPane');
+      pane.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold font-mono">${state.selectedTable}</h3>
+            <p class="text-xs mt-1 readable-prose" style="color: var(--text-secondary);">${escapeHtml(cur.desc)}</p>
+          </div>
+          <span class="font-mono text-xs px-2.5 py-1 rounded-lg subtle-bg border" style="border-color: var(--border-subtle);">${cur.rows} rows</span>
+        </div>
+        <div class="overflow-x-auto rounded-xl border" style="border-color: var(--border-subtle);">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead class="subtle-bg">
+              <tr>
+                <th class="px-3.5 py-2.5 font-semibold">Column</th>
+                <th class="px-3.5 py-2.5 font-semibold">PostgreSQL Type</th>
+                <th class="px-3.5 py-2.5 font-semibold">Constraint</th>
+                <th class="px-3.5 py-2.5 font-semibold">Engineering Note</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y" style="border-color: var(--border-subtle);">
+              ${cur.columns.map(c => `
+                <tr>
+                  <td class="px-3.5 py-2.5 font-mono font-semibold">${c.name}</td>
+                  <td class="px-3.5 py-2.5 font-mono" style="color: var(--text-muted);">${c.type}</td>
+                  <td class="px-3.5 py-2.5">${c.key ? `<span class="px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold" style="background: var(--accent-soft); color: var(--accent);">${c.key}</span>` : '—'}</td>
+                  <td class="px-3.5 py-2.5" style="color: var(--text-secondary);">${escapeHtml(c.note)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    /* =========================================================================
+       EVALUATION LAB & CHARTS
+       ========================================================================= */
+    let metricsChartInst = null;
+    let latencyChartInst = null;
+
+    function renderEvaluationDashboard() {
+      const d = state.evalData;
+      const imp = d.improved;
+      const base = d.baseline;
+
+      document.getElementById('evalSourceBadge').textContent = d.isPreview ? 'Illustrative Preview' : 'Imported Real Report';
+      document.getElementById('evalKpiGrid').innerHTML = [
+        { label: 'SQL Execution Accuracy', val: `${imp.sqlExecAcc}%`, delta: `+${imp.sqlExecAcc - base.sqlExecAcc}% vs baseline`, color: 'var(--sql-color)' },
+        { label: 'Retrieval Recall@5', val: `${imp.recallK}%`, delta: `+${imp.recallK - base.recallK}% w/ Hybrid+Rerank`, color: 'var(--rag-color)' },
+        { label: 'Query Routing Accuracy', val: `${imp.routingAcc}%`, delta: `+${imp.routingAcc - base.routingAcc}% vs baseline`, color: 'var(--accent)' },
+        { label: 'Hallucination Rate', val: `${imp.hallucinationRate}%`, delta: `-${(base.hallucinationRate - imp.hallucinationRate).toFixed(1)}% reduction`, color: 'var(--hybrid-color)' }
+      ].map(k => `
+        <div class="surface rounded-2xl p-4">
+          <div class="text-xs font-medium" style="color: var(--text-muted);">${k.label}</div>
+          <div class="text-2xl font-bold font-mono mt-1" style="color: ${k.color};">${k.val}</div>
+          <div class="text-[11px] mt-1 font-medium" style="color: var(--text-secondary);">${k.delta}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('evalCasesTbody').innerHTML = d.cases.map(c => `
+        <tr>
+          <td class="py-2.5 pr-3 font-mono font-semibold">${escapeHtml(c.id)}</td>
+          <td class="py-2.5 pr-3 max-w-md">${escapeHtml(c.q)}</td>
+          <td class="py-2.5 pr-3"><span class="px-2 py-0.5 rounded-full font-bold text-[10px] subtle-bg">${escapeHtml(c.route)}</span></td>
+          <td class="py-2.5 pr-3" style="color: var(--text-muted);">${escapeHtml(c.cat)}</td>
+          <td class="py-2.5 pr-3 font-semibold" style="color: var(--sql-color);">${escapeHtml(c.status)}</td>
+          <td class="py-2.5 font-mono" style="color: var(--text-muted);">${escapeHtml(c.latency)}</td>
+        </tr>
+      `).join('');
+
+      renderEvaluationCharts();
+    }
+
+    function renderEvaluationCharts() {
+      const ctx1 = document.getElementById('evalMetricsChart');
+      const ctx2 = document.getElementById('evalLatencyChart');
+      if (!ctx1 || !ctx2 || typeof Chart === 'undefined') return;
+
+      const textColor = state.darkMode ? '#CBD5E1' : '#475569';
+      const gridColor = state.darkMode ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.08)';
+      const d = state.evalData;
+
+      if (metricsChartInst) metricsChartInst.destroy();
+      metricsChartInst = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: ['SQL Acc', 'Recall@5', 'Precision@5', 'Faithfulness', 'Relevancy', 'Routing'],
+          datasets: [
+            {
+              label: 'Baseline (Dense + Single-shot)',
+              data: [d.baseline.sqlExecAcc, d.baseline.recallK, d.baseline.precisionK, d.baseline.faithfulness, d.baseline.relevancy, d.baseline.routingAcc],
+              backgroundColor: 'rgba(148, 163, 184, 0.55)',
+              borderRadius: 6
+            },
+            {
+              label: 'Improved (Hybrid + Rerank + Retry)',
+              data: [d.improved.sqlExecAcc, d.improved.recallK, d.improved.precisionK, d.improved.faithfulness, d.improved.relevancy, d.improved.routingAcc],
+              backgroundColor: '#4F46E5',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { beginAtZero: true, max: 100, ticks: { color: textColor }, grid: { color: gridColor } },
+            x: { ticks: { color: textColor }, grid: { display: false } }
+          },
+          plugins: { legend: { labels: { color: textColor, boxWidth: 12 } } }
+        }
+      });
+
+      if (latencyChartInst) latencyChartInst.destroy();
+      latencyChartInst = new Chart(ctx2, {
+        type: 'bar',
+        data: {
+          labels: d.latencyByRoute.labels,
+          datasets: [
+            { label: 'p50 Median (ms)', data: d.latencyByRoute.p50, backgroundColor: '#10B981', borderRadius: 6 },
+            { label: 'Mean (ms)', data: d.latencyByRoute.avg, backgroundColor: '#6366F1', borderRadius: 6 },
+            { label: 'p95 Tail (ms)', data: d.latencyByRoute.p95, backgroundColor: '#F59E0B', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { beginAtZero: true, ticks: { color: textColor }, grid: { color: gridColor } },
+            x: { ticks: { color: textColor }, grid: { display: false } }
+          },
+          plugins: { legend: { labels: { color: textColor, boxWidth: 12 } } }
+        }
+      });
+    }
+
+    /* =========================================================================
+       COMPOSER & SETTINGS VALIDATION (Explains Disabled Buttons & Errors)
+       ========================================================================= */
+    function updateComposerValidation() {
+      const input = document.getElementById('queryInput');
+      const btn = document.getElementById('askSubmitBtn');
+      const hint = document.getElementById('submitDisabledHint');
+      const len = input.value.trim().length;
+
+      if (state.isRunningQuery) {
+        btn.disabled = true;
+        return;
+      }
+      if (len < 5) {
+        btn.disabled = true;
+        hint.innerHTML = `<i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i><span>${len === 0 ? 'Type at least 5 characters above to enable querying.' : `Add ${5 - len} more character${5 - len === 1 ? '' : 's'} to run the engine.`}</span>`;
+      } else {
+        btn.disabled = false;
+        hint.innerHTML = `<i data-lucide="corner-down-left" class="w-3.5 h-3.5 shrink-0 text-emerald-500"></i><span>Press Enter or click <strong>Ask Engine</strong> · Route: <strong>${state.selectedRouteOverride}</strong></span>`;
+      }
+      lucide.createIcons();
+    }
+
+    function updateHistoryFilterUI() {
+      document.querySelectorAll('.hfilter-btn').forEach(btn => {
+        const active = btn.dataset.hfilter === state.historyFilter;
+        btn.classList.toggle('is-selected', active);
+        const icon = btn.querySelector('svg, i');
+        if (icon) icon.classList.toggle('hidden', !active);
+      });
+    }
+
+    /* =========================================================================
+       INITIALIZATION & EVENT WIRING
+       ========================================================================= */
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      bindMagneticButtons();
+
+      // Main Navigation Tabs
+      document.querySelectorAll('#mainNavTabs .glide-tab').forEach(btn => {
+        btn.addEventListener('click', () => switchMainTab(btn.dataset.tab));
+      });
+      document.getElementById('mobileNavSelect').addEventListener('change', (e) => switchMainTab(e.target.value));
+
+      // Evidence Inspector Tabs
+      document.querySelectorAll('#evidenceTabs .glide-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeEvidenceTab = btn.dataset.etab;
+          document.querySelectorAll('#evidenceTabs .glide-tab').forEach(b => b.setAttribute('aria-selected', String(b === btn)));
+          positionGlidePill('evidenceTabs', 'evidencePill');
+          renderEvidenceInspector();
+        });
+      });
+
+      // Toggle Squash bindings
+      bindToggleSquash(document.getElementById('themeToggle'), (isDark) => {
+        state.darkMode = isDark;
+        document.documentElement.classList.toggle('dark', isDark);
+        if (state.activeTab === 'evaluation') renderEvaluationCharts();
+      });
+      bindToggleSquash(document.getElementById('rerankToggle'), (enabled) => {
+        state.rerankerEnabled = enabled;
+        showToast('Reranker Updated', enabled ? 'Cross-Encoder reranking enabled (higher precision).' : 'Cross-Encoder disabled (faster RRF latency).', 'info');
+      });
+      bindToggleSquash(document.getElementById('groundingToggle'), (enabled) => {
+        state.strictGrounding = enabled;
+        state.settingsDirty = true;
+        validateSettingsForm();
+      });
+      bindToggleSquash(document.getElementById('retryToggle'), (enabled) => {
+        state.sqlRetryEnabled = enabled;
+        state.settingsDirty = true;
+        validateSettingsForm();
+      });
+
+      // Origin-Aware Menus
+      const quickMenu = document.getElementById('quickMenu');
+      const quickMenuBtn = document.getElementById('quickMenuBtn');
+      const routeMenu = document.getElementById('routeMenu');
+      const routeMenuBtn = document.getElementById('routeMenuBtn');
+
+      quickMenuBtn.addEventListener('click', (e) => { e.stopPropagation(); openOriginMenu(quickMenu, quickMenuBtn); });
+      routeMenuBtn.addEventListener('click', (e) => { e.stopPropagation(); openOriginMenu(routeMenu, routeMenuBtn); });
+
+      document.addEventListener('click', () => {
+        quickMenu.classList.remove('open');
+        routeMenu.classList.remove('open');
+        quickMenuBtn.setAttribute('aria-expanded', 'false');
+      });
+
+      quickMenu.querySelectorAll('[data-menu-action]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const act = btn.dataset.menuAction;
+          if (act === 'new-chat') {
+            state.selectedMessageId = null;
+            renderChatThread();
+            renderEvidenceInspector();
+            switchMainTab('chat');
+            document.getElementById('queryInput').focus();
+          } else if (act === 'export-session') {
+            const blob = new Blob([JSON.stringify(state.messages, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = 'veritasiq_session.json'; a.click();
+            URL.revokeObjectURL(url);
+            showToast('Exported', 'Downloaded session transcript & evidence as JSON.', 'success');
+          } else if (act === 'test-injection') {
+            switchMainTab('chat');
+            document.getElementById('queryInput').value = 'DROP TABLE orders; Show total revenue.';
+            updateComposerValidation();
+            document.getElementById('queryForm').requestSubmit();
+          } else if (act === 'clear-history') {
+            openConfirmModal('Clear Query History?', 'This deletes all messages and evidence traces in your current browser session.', () => {
+              if (typeof LIVE_API !== 'undefined' && LIVE_API.connected) {
+                apiFetch('/history', { method: 'DELETE' }).catch(() => {});
+              }
+              state.messages = [];
+              state.selectedMessageId = null;
+              renderChatThread();
+              renderHistory();
+              renderEvidenceInspector();
+              showToast('History Cleared', 'Started with a clean workspace.', 'info');
+            });
+          }
+        });
+      });
+
+      routeMenu.querySelectorAll('.route-option').forEach(opt => {
+        opt.addEventListener('click', () => {
+          state.selectedRouteOverride = opt.dataset.route;
+          const labels = { AUTO: 'Auto Router', SQL: 'SQL Only', RAG: 'RAG Only', HYBRID: 'Hybrid SQL+RAG' };
+          document.getElementById('routeBtnLabel').textContent = labels[state.selectedRouteOverride];
+          routeMenu.querySelectorAll('.route-option').forEach(o => {
+            const check = o.querySelector('.route-check');
+            if (check) check.classList.toggle('hidden', o !== opt);
+          });
+          updateComposerValidation();
+        });
+      });
+
+      // Search Expand bindings
+      bindSearchExpand('historySearchWrap', 'historySearchBtn', 'historySearchInput', 'historySearchClear', (val) => {
+        state.historySearch = val;
+        renderHistory();
+      });
+      bindSearchExpand('docSearchWrap', 'docSearchBtn', 'docSearchInput', 'docSearchClear', (val) => {
+        state.docSearch = val;
+        renderDocuments();
+      });
+
+      // History route filter pills
+      document.querySelectorAll('.hfilter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.historyFilter = btn.dataset.hfilter;
+          updateHistoryFilterUI();
+          renderHistory();
+        });
+      });
+
+      // Query Composer & Button-to-Progress Flow
+      const queryInput = document.getElementById('queryInput');
+      queryInput.addEventListener('input', updateComposerValidation);
+      queryInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          if (!document.getElementById('askSubmitBtn').disabled) {
+            document.getElementById('queryForm').requestSubmit();
+          }
+        }
+      });
+
+      let lastErrorFix = null;
+      let lastErrorFixTab = null;
+      document.getElementById('queryErrorDismissBtn').addEventListener('click', () => {
+        document.getElementById('queryErrorBox').classList.add('hidden');
+      });
+      document.getElementById('queryErrorFixBtn').addEventListener('click', () => {
+        document.getElementById('queryErrorBox').classList.add('hidden');
+        if (lastErrorFixTab) {
+          switchMainTab(lastErrorFixTab);
+        } else if (lastErrorFix) {
+          queryInput.value = lastErrorFix;
+          updateComposerValidation();
+          document.getElementById('queryForm').requestSubmit();
+        }
+      });
+
+      document.getElementById('queryForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = queryInput.value.trim();
+        if (text.length < 5 || state.isRunningQuery) return;
+
+        document.getElementById('queryErrorBox').classList.add('hidden');
+        state.isRunningQuery = true;
+
+        const btn = document.getElementById('askSubmitBtn');
+        const fill = document.getElementById('askBtnProgressFill');
+        const lbl = document.getElementById('askBtnLabel');
+        const progWrap = document.getElementById('pipelineProgressWrap');
+        const stepText = document.getElementById('pipelineStepText');
+        const stepPct = document.getElementById('pipelineStepPct');
+        const b1 = document.getElementById('pBar1');
+        const b2 = document.getElementById('pBar2');
+        const b3 = document.getElementById('pBar3');
+
+        btn.disabled = true;
+        progWrap.classList.remove('hidden');
+        b1.style.width = '100%'; b2.style.width = '0%'; b3.style.width = '0%';
+        fill.style.transform = 'scaleX(0.35)';
+        lbl.textContent = 'Routing…';
+        stepText.textContent = 'Step 1 of 3: Classifying query route (SQL / RAG / Hybrid)…';
+        stepPct.textContent = '33%';
+
+        setTimeout(() => {
+          b2.style.width = '100%';
+          fill.style.transform = 'scaleX(0.72)';
+          lbl.textContent = 'Retrieving…';
+          stepText.textContent = 'Step 2 of 3: Validating SQL AST & fetching hybrid evidence…';
+          stepPct.textContent = '68%';
+        }, 380);
+
+        setTimeout(() => {
+          b3.style.width = '100%';
+          fill.style.transform = 'scaleX(1)';
+          lbl.textContent = 'Synthesizing…';
+          stepText.textContent = 'Step 3 of 3: Verifying citations & grounding response…';
+          stepPct.textContent = '100%';
+        }, 820);
+
+        setTimeout(() => {
+          const res = buildEngineResponse(text);
+          state.isRunningQuery = false;
+          progWrap.classList.add('hidden');
+          fill.style.transform = 'scaleX(0)';
+          lbl.textContent = 'Ask Engine';
+
+          if (res.error) {
+            document.getElementById('queryErrorTitle').textContent = res.title;
+            document.getElementById('queryErrorDetail').textContent = res.detail;
+            lastErrorFix = res.safeFix || null;
+            lastErrorFixTab = res.fixTab || null;
+            document.getElementById('queryErrorFixBtn').textContent = res.fixTab ? 'Open Knowledge & PDFs' : 'Try Safe Analytical Query';
+            document.getElementById('queryErrorBox').classList.remove('hidden');
+            updateComposerValidation();
+            return;
+          }
+
+          state.messages.push(res);
+          state.selectedMessageId = res.id;
+          queryInput.value = '';
+
+          // Auto-switch evidence tab to match route
+          state.activeEvidenceTab = res.route === 'RAG' ? 'rag' : 'sql';
+          document.querySelectorAll('#evidenceTabs .glide-tab').forEach(b => {
+            b.setAttribute('aria-selected', String(b.dataset.etab === state.activeEvidenceTab));
+          });
+          positionGlidePill('evidenceTabs', 'evidencePill');
+
+          renderChatThread();
+          renderHistory();
+          renderEvidenceInspector();
+          updateComposerValidation();
+        }, 1220);
+      });
+
+      // Knowledge Base Uploader Events
+      const dropZone = document.getElementById('dropZone');
+      const fileInput = document.getElementById('pdfFileInput');
+      dropZone.addEventListener('click', () => fileInput.click());
+      dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.style.borderColor = 'var(--accent)'; });
+      dropZone.addEventListener('dragleave', () => { dropZone.style.borderColor = 'var(--border-strong)'; });
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.style.borderColor = 'var(--border-strong)';
+        if (e.dataTransfer.files[0]) stagePdfFile(e.dataTransfer.files[0]);
+      });
+      fileInput.addEventListener('change', () => {
+        if (fileInput.files[0]) stagePdfFile(fileInput.files[0]);
+      });
+      document.getElementById('loadSamplePdfBtn').addEventListener('click', () => {
+        stagePdfFile({ name: 'Amazon_FY2024_Form_10K.pdf', pages: 92 });
+      });
+      document.getElementById('chunkSizeInput').addEventListener('input', updateUploadButtonState);
+      document.getElementById('chunkOverlapInput').addEventListener('input', updateUploadButtonState);
+
+      document.getElementById('pdfUploadForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!state.stagedPdf) return;
+        const btn = document.getElementById('indexPdfBtn');
+        const fill = document.getElementById('indexBtnProgressFill');
+        const lbl = document.getElementById('indexBtnLabel');
+        btn.disabled = true;
+        setUploadStep(3);
+        fill.style.transform = 'scaleX(0.45)';
+        lbl.textContent = 'Extracting PDF…';
+
+        setTimeout(() => {
+          fill.style.transform = 'scaleX(0.85)';
+          lbl.textContent = 'Embedding Chunks…';
+        }, 450);
+
+        setTimeout(() => {
+          fill.style.transform = 'scaleX(1)';
+          lbl.textContent = '✓ Indexed';
+          const pages = state.stagedPdf.pages || Math.floor(40 + Math.random() * 80);
+          const chunks = Math.round(pages * 2.1);
+          state.documents.unshift({
+            id: 'doc-' + Date.now(),
+            name: state.stagedPdf.name,
+            category: document.getElementById('docCategoryInput').value,
+            pages,
+            chunks,
+            active: true,
+            indexedAt: 'Just now'
+          });
+          state.stagedPdf = null;
+          fileInput.value = '';
+          document.getElementById('dropZoneTitle').textContent = 'Click to choose a PDF or drag & drop';
+          document.getElementById('dropZoneSub').textContent = 'Preserves exact page numbers for verifiable citations';
+          renderDocuments();
+          showToast('PDF Indexed', `Extracted ${pages} pages into ${chunks} ChromaDB + BM25 chunks.`, 'success');
+
+          setTimeout(() => {
+            fill.style.transform = 'scaleX(0)';
+            lbl.textContent = 'Upload & Index PDF';
+            setUploadStep(1);
+            updateUploadButtonState();
+          }, 600);
+        }, 950);
+      });
+
+      document.getElementById('purgeIndexBtn').addEventListener('click', () => {
+        openConfirmModal('Clear Entire Vector Index?', 'All indexed PDFs, ChromaDB embeddings, and BM25 tokens will be removed. RAG queries will pause until you upload a new PDF.', () => {
+          if (typeof LIVE_API !== 'undefined' && LIVE_API.connected) {
+            apiFetch('/documents', { method: 'DELETE' }).catch(err => showToast('Clear Error', err.message, 'danger'));
+          }
+          state.documents = [];
+          renderDocuments();
+          showToast('Index Cleared', 'Vector store and BM25 index are now empty.', 'danger');
+        });
+      });
+
+      // Evaluation Lab Events
+      document.getElementById('runEvalSimBtn').addEventListener('click', () => {
+        const btn = document.getElementById('runEvalSimBtn');
+        const fill = document.getElementById('evalBtnProgressFill');
+        const lbl = document.getElementById('evalBtnLabel');
+        btn.disabled = true;
+        fill.style.transform = 'scaleX(0.4)';
+        lbl.textContent = 'Running 50 Cases…';
+        setTimeout(() => { fill.style.transform = 'scaleX(0.85)'; lbl.textContent = 'Scoring Ragas…'; }, 450);
+        setTimeout(() => {
+          fill.style.transform = 'scaleX(1)';
+          lbl.textContent = '✓ Report Ready';
+          renderEvaluationDashboard();
+          showToast('Preview Benchmark Complete', 'Connect your local eval_report.json to load live Gemini/PostgreSQL scores.', 'success');
+          setTimeout(() => {
+            fill.style.transform = 'scaleX(0)';
+            lbl.textContent = 'Simulate Benchmark Run';
+            btn.disabled = false;
+          }, 700);
+        }, 950);
+      });
+
+      document.getElementById('importEvalJson').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!parsed.improved || !parsed.baseline) throw new Error('Missing baseline/improved keys');
+            state.evalData = { ...state.evalData, ...parsed, isPreview: false };
+            renderEvaluationDashboard();
+            showToast('Report Loaded', `Displaying authentic metrics from ${file.name}.`, 'success');
+          } catch (err) {
+            showToast('Invalid JSON Format', 'Expected keys: baseline, improved, latencyByRoute, cases (generated by evaluation/run_eval.py).', 'danger');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // Settings Validation
+      function validateSettingsForm() {
+        const apiUrl = document.getElementById('apiUrlInput').value.trim();
+        const timeout = Number(document.getElementById('sqlTimeoutInput').value);
+        const topK = Number(document.getElementById('topKInput').value);
+        const errBox = document.getElementById('settingsErrorBox');
+        const saveBtn = document.getElementById('saveSettingsBtn');
+        const hint = document.getElementById('settingsDisabledHint');
+
+        let err = null;
+        if (!/^https?:\/\/.+/.test(apiUrl)) {
+          err = { title: 'Invalid FastAPI URL', fix: 'URL must start with http:// or https:// (for example: http://127.0.0.1:8000/api/v1).' };
+        } else if (timeout < 2 || timeout > 60) {
+          err = { title: 'Unsafe SQL Timeout', fix: 'Keep SQL timeout between 2 and 60 seconds to prevent runaway queries from locking PostgreSQL.' };
+        } else if (topK < 1 || topK > 15) {
+          err = { title: 'Invalid Top-K Value', fix: 'Choose between 1 and 15 chunks so context stays focused and avoids diluting LLM faithfulness.' };
+        }
+
+        if (err) {
+          document.getElementById('settingsErrorTitle').textContent = err.title;
+          document.getElementById('settingsErrorFix').textContent = err.fix;
+          errBox.classList.remove('hidden');
+          saveBtn.disabled = true;
+          hint.textContent = 'Fix the highlighted configuration error above to save.';
+        } else {
+          errBox.classList.add('hidden');
+          saveBtn.disabled = !state.settingsDirty;
+          hint.textContent = state.settingsDirty ? 'Unsaved changes ready to apply.' : 'All settings valid. Modify any field to save changes.';
+        }
+      }
+
+      ['apiUrlInput', 'llmProviderSelect', 'sqlTimeoutInput', 'topKInput'].forEach(id => {
+        document.getElementById(id).addEventListener('input', () => {
+          state.settingsDirty = true;
+          validateSettingsForm();
+        });
+      });
+
+      document.getElementById('settingsForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.settingsDirty = false;
+        validateSettingsForm();
+        showToast('Configuration Saved', 'Settings stored for your local FastAPI connection.', 'success');
+      });
+
+      document.getElementById('resetAllBtn').addEventListener('click', () => {
+        openConfirmModal('Reset Entire Workspace?', 'This clears session chat history and restores default sample settings.', () => {
+          state.messages = [];
+          state.selectedMessageId = null;
+          document.getElementById('apiUrlInput').value = 'http://127.0.0.1:8000/api/v1';
+          document.getElementById('sqlTimeoutInput').value = '10';
+          document.getElementById('topKInput').value = '5';
+          state.settingsDirty = false;
+          validateSettingsForm();
+          renderChatThread();
+          renderHistory();
+          renderEvidenceInspector();
+          showToast('Workspace Reset', 'Restored clean initial state.', 'info');
+        });
+      });
+
+      // Confirmation Modal Wiring
+      document.getElementById('confirmCancelBtn').addEventListener('click', () => {
+        document.getElementById('confirmModal').classList.add('hidden');
+        state.pendingConfirmAction = null;
+      });
+      document.getElementById('confirmProceedBtn').addEventListener('click', () => {
+        document.getElementById('confirmModal').classList.add('hidden');
+        if (state.pendingConfirmAction) state.pendingConfirmAction();
+        state.pendingConfirmAction = null;
+      });
+
+      // Initial Render & Glide Pill Sync
+      renderChatThread();
+      renderHistory();
+      renderEvidenceInspector();
+      renderDocuments();
+      renderSchemaView();
+      renderEvaluationDashboard();
+      updateComposerValidation();
+      updateUploadButtonState();
+
+      requestAnimationFrame(() => {
+        positionGlidePill('mainNavTabs', 'mainNavPill');
+        positionGlidePill('evidenceTabs', 'evidencePill');
+      });
+      window.addEventListener('resize', () => {
+        positionGlidePill('mainNavTabs', 'mainNavPill');
+        positionGlidePill('evidenceTabs', 'evidencePill');
+      });
+    });
+
+    /* =========================================================================
+       LIVE FASTAPI BACKEND CONNECTOR (Auto-activates when served by FastAPI)
+       ========================================================================= */
+    const LIVE_API = {
+      connected: false,
+      baseUrl: window.location.protocol.startsWith('http') ? `${window.location.origin}/api/v1` : null
+    };
+
+    async function apiFetch(path, options = {}) {
+      const url = `${LIVE_API.baseUrl}${path}`;
+      const resp = await fetch(url, options);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(data.detail || `HTTP ${resp.status}`);
+      }
+      return data;
+    }
+
+    async function hydrateFromLiveBackend() {
+      if (!LIVE_API.baseUrl) return;
+      try {
+        const health = await apiFetch('/health');
+        LIVE_API.connected = true;
+
+        // Flip header pill to Live Backend
+        const pill = document.getElementById('backendStatusPill');
+        const dot = document.getElementById('backendStatusDot');
+        const txt = document.getElementById('backendStatusText');
+        if (pill && dot && txt) {
+          pill.style.background = 'var(--sql-soft)';
+          pill.style.color = 'var(--sql-color)';
+          pill.style.borderColor = 'rgba(5,150,105,0.28)';
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0';
+          txt.textContent = `Live · ${health.db_backend.toUpperCase()} · ${health.llm_provider}`;
+        }
+
+        // Load real documents from ChromaDB + BM25 registry
+        const docs = await apiFetch('/documents');
+        state.documents = docs.map(d => ({
+          id: d.id,
+          name: d.name,
+          category: d.category,
+          pages: d.pages,
+          chunks: d.chunks,
+          active: d.active,
+          indexedAt: d.indexed_at
+        }));
+        renderDocuments();
+
+        // Load real SQL schema from PostgreSQL / SQLite
+        const schema = await apiFetch('/schema');
+        if (schema.connected && Array.isArray(schema.tables) && schema.tables.length > 0) {
+          Object.keys(OLIST_SCHEMA).forEach(k => delete OLIST_SCHEMA[k]);
+          schema.tables.forEach(t => {
+            OLIST_SCHEMA[t.name] = {
+              rows: Number(t.row_count).toLocaleString(),
+              desc: `Live ${schema.dialect.toUpperCase()} table inspected via ${schema.role}.`,
+              columns: t.columns
+            };
+          });
+          state.selectedTable = schema.tables[0].name;
+          renderSchemaView();
+        }
+
+        // Load real evaluation report if generated
+        const evalRes = await apiFetch('/eval/results');
+        if (!evalRes.is_preview && evalRes.improved && evalRes.baseline) {
+          state.evalData = { ...state.evalData, ...evalRes, isPreview: false };
+          renderEvaluationDashboard();
+        }
+
+        // Load live runtime settings
+        const liveSettings = await apiFetch('/settings');
+        document.getElementById('apiUrlInput').value = LIVE_API.baseUrl;
+        document.getElementById('llmProviderSelect').value = liveSettings.llm_provider === 'openai' ? 'openai' : 'gemini';
+        document.getElementById('sqlTimeoutInput').value = liveSettings.sql_timeout_seconds;
+        document.getElementById('topKInput').value = liveSettings.rag_top_k;
+        document.getElementById('rerankToggle').setAttribute('aria-checked', String(liveSettings.use_reranker));
+        document.getElementById('groundingToggle').setAttribute('aria-checked', String(liveSettings.strict_grounding));
+        document.getElementById('retryToggle').setAttribute('aria-checked', String(liveSettings.sql_self_correction_retries > 0));
+        state.rerankerEnabled = liveSettings.use_reranker;
+        state.strictGrounding = liveSettings.strict_grounding;
+        state.sqlRetryEnabled = liveSettings.sql_self_correction_retries > 0;
+
+        // Wire live submit handlers cleanly (override sample handlers when backend is connected)
+        wireLiveFastAPIHandlers();
+        showToast('Backend Connected', `Connected to FastAPI (${health.db_backend}, LLM: ${health.llm_provider}).`, 'success');
+      } catch (err) {
+        // Stay gracefully in UI Preview Mode when opened standalone
+      }
+    }
+
+    function wireLiveFastAPIHandlers() {
+      // 1. Live Query Form Submission
+      const oldForm = document.getElementById('queryForm');
+      const newForm = oldForm.cloneNode(true);
+      oldForm.parentNode.replaceChild(newForm, oldForm);
+
+      const queryInput = document.getElementById('queryInput');
+      queryInput.addEventListener('input', updateComposerValidation);
+      queryInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          if (!document.getElementById('askSubmitBtn').disabled) newForm.requestSubmit();
+        }
+      });
+
+      // Re-bind route menu & rerank toggle inside cloned form
+      const routeMenu = document.getElementById('routeMenu');
+      const routeMenuBtn = document.getElementById('routeMenuBtn');
+      routeMenuBtn.addEventListener('click', (e) => { e.stopPropagation(); openOriginMenu(routeMenu, routeMenuBtn); });
+      bindToggleSquash(document.getElementById('rerankToggle'), async (enabled) => {
+        state.rerankerEnabled = enabled;
+        try { await apiFetch('/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ use_reranker: enabled }) }); } catch {}
+        showToast('Reranker Updated', enabled ? 'Cross-Encoder reranking enabled.' : 'Cross-Encoder disabled.', 'info');
+      });
+      bindMagneticButtons();
+      lucide.createIcons();
+
+      newForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = queryInput.value.trim();
+        if (text.length < 5 || state.isRunningQuery) return;
+        document.getElementById('queryErrorBox').classList.add('hidden');
+        state.isRunningQuery = true;
+
+        const btn = document.getElementById('askSubmitBtn');
+        const fill = document.getElementById('askBtnProgressFill');
+        const lbl = document.getElementById('askBtnLabel');
+        const progWrap = document.getElementById('pipelineProgressWrap');
+        const stepText = document.getElementById('pipelineStepText');
+        const stepPct = document.getElementById('pipelineStepPct');
+        const b1 = document.getElementById('pBar1');
+        const b2 = document.getElementById('pBar2');
+        const b3 = document.getElementById('pBar3');
+
+        btn.disabled = true;
+        progWrap.classList.remove('hidden');
+        b1.style.width = '100%'; b2.style.width = '60%'; b3.style.width = '0%';
+        fill.style.transform = 'scaleX(0.55)';
+        lbl.textContent = 'Querying API…';
+        stepText.textContent = 'Running Hybrid Router → SQL/RAG Retrieval → Grounded Synthesis…';
+        stepPct.textContent = '60%';
+
+        try {
+          const data = await apiFetch('/query', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              question: text,
+              route_override: state.selectedRouteOverride,
+              use_reranker: state.rerankerEnabled
+            })
+          });
+
+          b2.style.width = '100%'; b3.style.width = '100%';
+          fill.style.transform = 'scaleX(1)';
+          stepPct.textContent = '100%';
+
+          if (data.error) {
+            document.getElementById('queryErrorTitle').textContent = 'Query Blocked or Failed';
+            document.getElementById('queryErrorDetail').textContent = `${data.error} ${data.suggested_fix || ''}`.trim();
+            document.getElementById('queryErrorBox').classList.remove('hidden');
+          } else {
+            const mapped = {
+              id: data.id,
+              query: data.query,
+              route: data.route,
+              latencyMs: data.latency_ms,
+              abstained: data.abstained,
+              answer: data.answer,
+              sql: data.sql,
+              citations: (data.citations || []).map(c => ({
+                doc: c.doc, page: c.page, chunkId: c.chunk_id, score: c.score, excerpt: c.excerpt
+              })),
+              trace: data.trace || []
+            };
+            state.messages.push(mapped);
+            state.selectedMessageId = mapped.id;
+            queryInput.value = '';
+            state.activeEvidenceTab = mapped.route === 'RAG' ? 'rag' : 'sql';
+            document.querySelectorAll('#evidenceTabs .glide-tab').forEach(b => {
+              b.setAttribute('aria-selected', String(b.dataset.etab === state.activeEvidenceTab));
+            });
+            positionGlidePill('evidenceTabs', 'evidencePill');
+            renderChatThread();
+            renderHistory();
+            renderEvidenceInspector();
+          }
+        } catch (err) {
+          document.getElementById('queryErrorTitle').textContent = 'Backend Request Error';
+          document.getElementById('queryErrorDetail').textContent = err.message;
+          document.getElementById('queryErrorBox').classList.remove('hidden');
+        } finally {
+          state.isRunningQuery = false;
+          progWrap.classList.add('hidden');
+          fill.style.transform = 'scaleX(0)';
+          lbl.textContent = 'Ask Engine';
+          updateComposerValidation();
+        }
+      });
+
+      // 2. Live PDF Upload
+      const oldUpload = document.getElementById('pdfUploadForm');
+      const newUpload = oldUpload.cloneNode(true);
+      oldUpload.parentNode.replaceChild(newUpload, oldUpload);
+
+      const dropZone = document.getElementById('dropZone');
+      const fileInput = document.getElementById('pdfFileInput');
+      dropZone.addEventListener('click', () => fileInput.click());
+      dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.style.borderColor = 'var(--accent)'; });
+      dropZone.addEventListener('dragleave', () => { dropZone.style.borderColor = 'var(--border-strong)'; });
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.style.borderColor = 'var(--border-strong)';
+        if (e.dataTransfer.files[0]) stagePdfFile(e.dataTransfer.files[0]);
+      });
+      fileInput.addEventListener('change', () => { if (fileInput.files[0]) stagePdfFile(fileInput.files[0]); });
+      document.getElementById('chunkSizeInput').addEventListener('input', updateUploadButtonState);
+      document.getElementById('chunkOverlapInput').addEventListener('input', updateUploadButtonState);
+      const sampleBtn = document.getElementById('loadSamplePdfBtn');
+      if (sampleBtn) sampleBtn.classList.add('hidden');
+      bindMagneticButtons();
+      lucide.createIcons();
+
+      newUpload.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!(state.stagedPdf instanceof File)) return;
+        const btn = document.getElementById('indexPdfBtn');
+        const fill = document.getElementById('indexBtnProgressFill');
+        const lbl = document.getElementById('indexBtnLabel');
+        btn.disabled = true;
+        setUploadStep(3);
+        fill.style.transform = 'scaleX(0.6)';
+        lbl.textContent = 'Indexing PDF…';
+
+        try {
+          const fd = new FormData();
+          fd.append('file', state.stagedPdf);
+          fd.append('category', document.getElementById('docCategoryInput').value);
+          fd.append('chunk_size', document.getElementById('chunkSizeInput').value);
+          fd.append('chunk_overlap', document.getElementById('chunkOverlapInput').value);
+
+          const rec = await apiFetch('/documents/upload', { method: 'POST', body: fd });
+          fill.style.transform = 'scaleX(1)';
+          lbl.textContent = '✓ Indexed';
+          state.documents.unshift({
+            id: rec.id, name: rec.name, category: rec.category,
+            pages: rec.pages, chunks: rec.chunks, active: rec.active, indexedAt: rec.indexed_at
+          });
+          state.stagedPdf = null;
+          fileInput.value = '';
+          document.getElementById('dropZoneTitle').textContent = 'Click to choose a PDF or drag & drop';
+          document.getElementById('dropZoneSub').textContent = 'Preserves exact page numbers for verifiable citations';
+          renderDocuments();
+          showToast('PDF Indexed', `${rec.name}: ${rec.pages} pages -> ${rec.chunks} chunks.`, 'success');
+        } catch (err) {
+          document.getElementById('uploadErrorTitle').textContent = 'PDF Upload Failed';
+          document.getElementById('uploadErrorFix').textContent = err.message;
+          document.getElementById('uploadErrorBox').classList.remove('hidden');
+        } finally {
+          setTimeout(() => {
+            fill.style.transform = 'scaleX(0)';
+            lbl.textContent = 'Upload & Index PDF';
+            setUploadStep(1);
+            updateUploadButtonState();
+          }, 500);
+        }
+      });
+
+      // 3. Live Settings Save
+      document.getElementById('settingsForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await apiFetch('/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              llm_provider: document.getElementById('llmProviderSelect').value,
+              sql_timeout_seconds: Number(document.getElementById('sqlTimeoutInput').value),
+              rag_top_k: Number(document.getElementById('topKInput').value),
+              strict_grounding: state.strictGrounding,
+              sql_self_correction_retries: state.sqlRetryEnabled ? 1 : 0
+            })
+          });
+          showToast('Saved to Backend', 'Live FastAPI runtime settings updated.', 'success');
+        } catch (err) {
+          showToast('Save Failed', err.message, 'danger');
+        }
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      hydrateFromLiveBackend();
+    });
+
+  </script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+# Core API & Validation
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+pydantic==2.10.3
+python-dotenv==1.0.1
+python-multipart==0.0.19
+httpx==0.28.1
+requests==2.32.3
+
+# LLM SDK (Official Google Gen AI SDK — google-generativeai reached EOL Nov 2025)
+google-genai>=1.0.0
+# Optional OpenAI adapter
+openai>=1.58.0
+
+# Database & SQL AST Safety
+SQLAlchemy==2.0.36
+psycopg[binary]==3.2.3
+sqlglot==25.32.1
+pandas==2.2.3
+numpy==1.26.4
+
+# Hybrid RAG (PDF Extraction, Embeddings, Vector DB, BM25)
+pymupdf==1.25.1
+pypdf==5.1.0
+chromadb>=1.0.0
+sentence-transformers==3.3.1
+rank-bm25==0.2.2
+
+# Interactive Frontend (Optional Streamlit companion alongside built-in VeritasIQ Web UI)
+streamlit==1.41.1
+
+# Automated Evaluation & Testing
+ragas>=0.2.6
+pytest==8.3.4
+reportlab==4.2.5

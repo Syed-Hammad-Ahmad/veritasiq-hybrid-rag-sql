@@ -1,0 +1,30 @@
+# Secrets
+.env
+.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local Data & Persisted Indexes (never commit large raw CSVs or vector DBs)
+data/raw/olist/*.csv
+data/raw/olist/*.zip
+data/processed/
+*.db
+*.sqlite3
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+data/pdfs/*.pdf
